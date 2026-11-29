@@ -1,6 +1,12 @@
 package com.nguyenbaolong.myapplication.feature.journal.presentation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,8 +44,10 @@ import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityCatego
 import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityLogEntity
 import com.nguyenbaolong.myapplication.feature.journal.data.local.InputType
 import com.nguyenbaolong.myapplication.feature.journal.domain.NlpResult
+import com.nguyenbaolong.myapplication.feature.settings.EnergyLevel
 import com.nguyenbaolong.myapplication.feature.task.presentation.TimeOfDaySelector
 import com.nguyenbaolong.myapplication.ui.theme.*
+import kotlin.math.sin
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -62,7 +70,7 @@ fun ConfirmationDialog(
     nlpResult: NlpResult,
     inputType: InputType,
     onDismiss: () -> Unit,
-    onConfirm: (ActivityLogEntity) -> Unit,
+    onConfirm: (ActivityLogEntity, EnergyLevel?) -> Unit,
     onReRecordVoice: (() -> Unit)? = null
 ) {
     var action by remember { mutableStateOf(nlpResult.detectedAction) }
@@ -70,6 +78,7 @@ fun ConfirmationDialog(
     var durationMinutes by remember { mutableStateOf(nlpResult.durationMinutes ?: 30) }
     var timeOfDay by remember { mutableStateOf(nlpResult.timeOfDay ?: TimeOfDay.MORNING) }
     var activityDate by remember { mutableStateOf(nlpResult.activityDate) }
+    var selectedEnergy by remember { mutableStateOf<EnergyLevel?>(null) }
 
     var isEditingAction by remember { mutableStateOf(false) }
     var isEditingTimeOfDay by remember { mutableStateOf(false) }
@@ -155,8 +164,8 @@ fun ConfirmationDialog(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Soundwave Graphic (Image 2)
-                        SoundwaveVisualizer()
+                        // Animated Multi-Bar Canvas Soundwave
+                        AnimatedVoiceWaveform(isActive = true)
 
                         Spacer(Modifier.height(8.dp))
 
@@ -544,48 +553,27 @@ fun ConfirmationDialog(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Row 5: Emotion & Sentiment (Image 2)
-                        Row(
+                        // Row 5: Optional Energy Pulse Selector (Zero Room schema change)
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Emotion & Sentiment",
+                                text = "Energy Pulse (optional)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Done,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "Positive",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
+                            EnergyPulseSelector(
+                                selectedEnergy = selectedEnergy,
+                                onSelect = { selectedEnergy = it }
+                            )
                         }
                     }
                 }
 
                 Spacer(Modifier.height(18.dp))
 
-                // 6. Bottom Action Buttons (Cancel & Save Activity) (Image 2)
+                // 6. Bottom Action Buttons (Cancel & Save Activity)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -612,7 +600,7 @@ fun ConfirmationDialog(
                                 timeOfDay = timeOfDay,
                                 activityDate = activityDate
                             )
-                            onConfirm(log)
+                            onConfirm(log, selectedEnergy)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(14.dp),
@@ -637,39 +625,130 @@ fun ConfirmationDialog(
     }
 }
 
+/**
+ * Compact optional 3-chip Energy Pulse selector (High / Steady / Low) using AppIcons.
+ */
 @Composable
-private fun SoundwaveVisualizer() {
-    val barHeights = listOf(14f, 26f, 40f, 22f, 34f, 48f, 28f, 18f, 32f, 44f, 20f, 12f)
-    val barColors = listOf(
-        Color(0xFF4F46E5),
-        Color(0xFF6366F1),
-        Color(0xFF10B981),
-        Color(0xFF3B82F6),
-        Color(0xFF4F46E5),
-        Color(0xFF10B981),
-        Color(0xFF6366F1),
-        Color(0xFF3B82F6),
-        Color(0xFF4F46E5),
-        Color(0xFF10B981),
-        Color(0xFF6366F1),
-        Color(0xFF4F46E5)
+fun EnergyPulseSelector(
+    selectedEnergy: EnergyLevel?,
+    onSelect: (EnergyLevel?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val options = listOf(
+        Triple(EnergyLevel.HIGH, AppIcons.Bolt, ProgressHigh),
+        Triple(EnergyLevel.STEADY, AppIcons.Done, AiIndigo),
+        Triple(EnergyLevel.LOW, AppIcons.Evening, ProgressMid)
     )
 
     Row(
-        modifier = Modifier
-            .height(52.dp)
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        barHeights.forEachIndexed { idx, heightDp ->
+        options.forEach { (level, icon, accent) ->
+            val isSelected = selectedEnergy == level
             Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = barColors[idx % barColors.size],
+                onClick = { onSelect(if (isSelected) null else level) },
+                shape = RoundedCornerShape(12.dp),
+                color = if (isSelected) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) accent else MaterialTheme.colorScheme.outline
+                ),
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(heightDp.dp)
-            ) {}
+                    .weight(1f)
+                    .height(38.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = level.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Live animated multi-bar Canvas audio waveform pulsing smoothly while active.
+ * Respects [LocalReduceMotion].
+ */
+@Composable
+fun AnimatedVoiceWaveform(
+    isActive: Boolean,
+    modifier: Modifier = Modifier,
+    barCount: Int = 14
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val phase = if (isActive && !reduceMotion) {
+        val transition = rememberInfiniteTransition(label = "voiceWaveform")
+        val anim by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "waveformPhase"
+        )
+        anim
+    } else {
+        0.8f
+    }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val accentOrange = MascotOrange
+    val emerald = ProgressHigh
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .padding(horizontal = 12.dp)
+    ) {
+        val barWidth = 4.dp.toPx()
+        val totalBarsWidth = barCount * barWidth
+        val gap = ((size.width - totalBarsWidth) / (barCount - 1).coerceAtLeast(1)).coerceAtLeast(3.dp.toPx())
+        val startX = (size.width - (totalBarsWidth + gap * (barCount - 1))) / 2f
+        val maxH = size.height * 0.92f
+        val minH = size.height * 0.22f
+
+        for (i in 0 until barCount) {
+            val envelope = sin((i.toFloat() / (barCount - 1)) * Math.PI).toFloat().coerceAtLeast(0.25f)
+            val wave = if (isActive) {
+                (0.5f + 0.5f * sin(phase + i * 0.65f))
+            } else {
+                0.35f
+            }
+            val barH = (minH + (maxH - minH) * wave * envelope).coerceIn(minH, maxH)
+            val x = startX + i * (barWidth + gap)
+            val y = (size.height - barH) / 2f
+            val color = when (i % 3) {
+                0 -> primaryColor
+                1 -> accentOrange
+                else -> emerald
+            }
+
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(x, y),
+                size = Size(barWidth, barH),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
         }
     }
 }

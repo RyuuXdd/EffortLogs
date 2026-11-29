@@ -9,6 +9,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE taskDate = :epochDay ORDER BY timeOfDay, id")
     fun getTasksByDate(epochDay: Long): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks ORDER BY taskDate DESC, id")
+    fun getAllTasks(): Flow<List<TaskEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(task: TaskEntity): Long
 

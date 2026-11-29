@@ -14,14 +14,6 @@ fun getCategoryIcon(category: ActivityCategory): ImageVector = when (category) {
     ActivityCategory.OTHER -> AppIcons.Other
 }
 
-fun getCategoryEmoji(category: ActivityCategory): String = when (category) {
-    ActivityCategory.STUDY -> "📖"
-    ActivityCategory.FITNESS -> "🏃"
-    ActivityCategory.WORK -> "💼"
-    ActivityCategory.PERSONAL -> "🌿"
-    ActivityCategory.OTHER -> "🎯"
-}
-
 fun getCategoryName(category: ActivityCategory): String = when (category) {
     ActivityCategory.STUDY -> "Study"
     ActivityCategory.FITNESS -> "Fitness & Health"

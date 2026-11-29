@@ -11,9 +11,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,11 +27,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -146,12 +143,12 @@ fun AnimatedCompletionCheck(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (checkmarkScale.value > 0.05f) {
-                    Text(
-                        text = "✓",
-                        color = checkmarkColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (size.value * 0.52f).sp,
+                    Icon(
+                        imageVector = AppIcons.Done,
+                        contentDescription = null,
+                        tint = checkmarkColor,
                         modifier = Modifier
+                            .size(size * 0.62f)
                             .scale(checkmarkScale.value)
                             .rotate(checkmarkRotation.value)
                     )

@@ -11,27 +11,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintSheet
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitScreen
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
+import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewModel
+import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskScreen
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
 
 /**
- * Modern Planner Screen providing a clean, segmented interface between
- * 1. Daily Schedule (Task management by time of day)
- * 2. Core Habits (Recurring task & streak management)
+ * Editorial Planner Screen providing a clean 2-row header (Focus & AI Plan quick pills +
+ * full-width segmented switcher between Daily Schedule and Core Habits).
  */
 @Composable
 fun PlannerScreen(
     taskViewModel: TaskViewModel,
     habitViewModel: HabitViewModel,
+    journalViewModel: JournalViewModel? = null,
+    settingsManager: SettingsManager? = null,
     initialTab: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var showAiSheet by remember { mutableStateOf(false) }
+    var showFocusSheet by remember { mutableStateOf(false) }
 
     // Update tab if initialTab changes externally
     LaunchedEffect(initialTab) {
@@ -43,91 +48,137 @@ fun PlannerScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top Bar: Segmented Selector + AI Assistant Quick Trigger
+        // Row 1: Editorial Header + Crisp Focus & AI Plan Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
+            Text(
+                text = "Planner",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .height(36.dp)
+                        .bounceClick { showFocusSheet = true }
                 ) {
-                    val tabs = listOf(
-                        AppIcons.Schedule to "Daily Schedule",
-                        AppIcons.Habits to "Core Habits"
-                    )
-                    tabs.forEachIndexed { index, (icon, title) ->
-                        val isSelected = selectedTab == index
-                        Surface(
-                            onClick = { selectedTab = index },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)) else null,
-                            shadowElevation = if (isSelected) 1.dp else 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Reminder,
+                            contentDescription = "Open Focus Sprint",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Focus",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                    modifier = Modifier
+                        .height(36.dp)
+                        .bounceClick { showAiSheet = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Sparkle,
+                            contentDescription = "Open AI Planner",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "AI Plan",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.width(8.dp))
-
-            Surface(
-                onClick = { showAiSheet = true },
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.height(44.dp)
+        // Row 2: Full-width Clean Segmented Selector (zero text cramping on 360dp screens)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp)
+                .height(42.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Sparkle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "AI Plan",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                val tabs = listOf(
+                    AppIcons.Schedule to "Daily Schedule",
+                    AppIcons.Habits to "Core Habits"
+                )
+                tabs.forEachIndexed { index, (icon, title) ->
+                    val isSelected = selectedTab == index
+                    Surface(
+                        onClick = { selectedTab = index },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -136,7 +187,7 @@ fun PlannerScreen(
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
                 0 -> TaskScreen(viewModel = taskViewModel)
-                1 -> HabitScreen(viewModel = habitViewModel)
+                1 -> HabitScreen(viewModel = habitViewModel, settingsManager = settingsManager)
             }
         }
 
@@ -145,6 +196,14 @@ fun PlannerScreen(
                 taskViewModel = taskViewModel,
                 habitViewModel = habitViewModel,
                 onDismiss = { showAiSheet = false }
+            )
+        }
+
+        if (showFocusSheet) {
+            FocusSprintSheet(
+                journalViewModel = journalViewModel,
+                settingsManager = settingsManager,
+                onDismiss = { showFocusSheet = false }
             )
         }
     }

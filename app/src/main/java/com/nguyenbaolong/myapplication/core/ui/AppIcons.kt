@@ -1,13 +1,13 @@
 package com.nguyenbaolong.myapplication.core.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -137,7 +137,7 @@ object AppIcons {
     val Done: ImageVector = Icons.Default.Done
 
     /** Data / usage icon. */
-    val Stats: ImageVector = Icons.Default.List
+    val Stats: ImageVector = Icons.AutoMirrored.Filled.List
 
     // ── Companion / onboarding ─────────────────────────────────────────────
     /** Celebration / level-up icon. */
@@ -251,5 +251,17 @@ object AppIcons {
     val Download: ImageVector = vector(
         name = "Download",
         pathData = "M19,9h-4V3H9v6H5l7,7 7-7zM5,18v2h14v-2H5z"
+    )
+
+    /** Streak protection shield icon. */
+    val Shield: ImageVector = vector(
+        name = "Shield",
+        pathData = "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zm-1,14l-3.5,-3.5 1.41,-1.41L11,12.17l4.59,-4.58L17,9l-6,6z"
+    )
+
+    /** Daily effort receipt icon. */
+    val Receipt: ImageVector = vector(
+        name = "Receipt",
+        pathData = "M19.5,3.5L18,2l-1.5,1.5L15,2l-1.5,1.5L12,2l-1.5,1.5L9,2L7.5,3.5L6,2v14H3v3c0,1.66 1.34,3 3,3h12c1.66,0 3,-1.34 3,-3V2l-1.5,1.5zM15,20H6c-.55,0 -1,-.45 -1,-1v-1h10v2zm4,-1c0,.55 -.45,1 -1,1s-1,-.45 -1,-1v-3H8V5h11v14zM9,7h6v2H9V7zm0,3h6v2H9v-2z"
     )
 }

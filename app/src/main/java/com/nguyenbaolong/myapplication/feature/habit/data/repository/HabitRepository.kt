@@ -11,6 +11,8 @@ class HabitRepository(private val dao: HabitDao) {
     fun getCompletionsForHabit(habitId: Long): Flow<List<HabitCompletionEntity>> =
         dao.getCompletionsForHabit(habitId)
 
+    fun getAllCompletions(): Flow<List<HabitCompletionEntity>> = dao.getAllCompletions()
+
     suspend fun addHabit(habit: HabitEntity) = dao.insertHabit(habit)
     suspend fun updateHabit(habit: HabitEntity) = dao.updateHabit(habit)
     suspend fun deleteHabit(habit: HabitEntity) = dao.deleteHabit(habit)
