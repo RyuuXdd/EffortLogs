@@ -616,7 +616,7 @@ fun ConfirmationDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Save Activity", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(LocalAppStrings.current.saveLog, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -634,6 +634,7 @@ fun EnergyPulseSelector(
     onSelect: (EnergyLevel?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val options = listOf(
         Triple(EnergyLevel.HIGH, AppIcons.Bolt, ProgressHigh),
         Triple(EnergyLevel.STEADY, AppIcons.Done, AiIndigo),
@@ -646,6 +647,11 @@ fun EnergyPulseSelector(
     ) {
         options.forEach { (level, icon, accent) ->
             val isSelected = selectedEnergy == level
+            val label = when (level) {
+                EnergyLevel.HIGH -> strings.energyHigh
+                EnergyLevel.STEADY -> strings.energySteady
+                EnergyLevel.LOW -> strings.energyLow
+            }
             Surface(
                 onClick = { onSelect(if (isSelected) null else level) },
                 shape = RoundedCornerShape(12.dp),
@@ -671,7 +677,7 @@ fun EnergyPulseSelector(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = level.label,
+                        text = label,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,

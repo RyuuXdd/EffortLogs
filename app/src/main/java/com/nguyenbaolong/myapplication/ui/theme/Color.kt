@@ -18,13 +18,13 @@ val OnTertiaryLight = Color(0xFFFFFFFF)
 val TertiaryContainerLight = Color(0xFFFFEDD5) // Soft Warm Peach/Coral Tint
 val OnTertiaryContainerLight = Color(0xFF7C2D12)
 
-val BackgroundLight = Color(0xFFFAF9F7) // Warm Off-White Canvas
+val BackgroundLight = Color(0xFFEFECE5) // Warm Cozy Linen Canvas (Depth behind Pure White Cards)
 val OnBackgroundLight = Color(0xFF18181B) // Deep Charcoal Primary Text
 val SurfaceLight = Color(0xFFFFFFFF) // Pure White Flat Cards
 val OnSurfaceLight = Color(0xFF18181B)
-val SurfaceVariantLight = Color(0xFFF3F1EC) // Warm Stone Pill / Chip Surface
-val OnSurfaceVariantLight = Color(0xFF71717A) // Muted Slate Secondary Text
-val OutlineLight = Color(0xFFEAE6DF) // Crisp 1.dp Hairline Border
+val SurfaceVariantLight = Color(0xFFE9E4DA) // Soft Stone Pill / Chip Surface
+val OnSurfaceVariantLight = Color(0xFF6B6B74) // Muted Slate Secondary Text
+val OutlineLight = Color(0xFFE4DED4) // Crisp 1.dp Warm Hairline Border
 
 // ── Warm Editorial Minimalist Palette (Dark Mode) ─────────────────────────────
 val PrimaryDark = Color(0xFF818CF8) // Crisp Periwinkle Indigo
@@ -42,13 +42,13 @@ val OnTertiaryDark = Color(0xFF431407)
 val TertiaryContainerDark = Color(0xFF3B1F0B)
 val OnTertiaryContainerDark = Color(0xFFFFEDD5)
 
-val BackgroundDark = Color(0xFF121214) // Deep Warm Charcoal Canvas
+val BackgroundDark = Color(0xFF131318) // Warm Deep Slate Canvas
 val OnBackgroundDark = Color(0xFFF4F4F5) // High-Contrast Off-White Text
-val SurfaceDark = Color(0xFF1C1C20) // Elevated Flat Surface
+val SurfaceDark = Color(0xFF1E1E26) // Soft Elevated Card Surface
 val OnSurfaceDark = Color(0xFFF4F4F5)
-val SurfaceVariantDark = Color(0xFF26262C) // Subtle Dark Pill Surface
+val SurfaceVariantDark = Color(0xFF282832) // Subtle Dark Pill Surface
 val OnSurfaceVariantDark = Color(0xFFA1A1AA) // Muted Cool-Warm Gray
-val OutlineDark = Color(0xFF2A2A30) // Subtle 1.dp Dark Hairline Border
+val OutlineDark = Color(0xFF2C2C36) // Subtle 1.dp Dark Hairline Border
 
 // ── Brand & Feature Semantic Tokens ───────────────────────────────────────────
 val MascotOrange = Color(0xFFF97316)
@@ -66,6 +66,20 @@ val QuickMoveCoralDarkSoft = Color(0xFF331C0F)
 val AiIndigo = Color(0xFF4F46E5)
 val AiIndigoSoft = Color(0xFFEEF2FF)
 val AiIndigoDarkSoft = Color(0xFF242442)
+
+// ── Cozy Boutique & Reward Tokens (Shop, Bag, Coins) ──────────────────────────
+val ShopViolet = Color(0xFF7B5CD6)
+val ShopVioletSoft = Color(0xFFF3EEFF)
+val ShopVioletDarkSoft = Color(0xFF2B2246)
+
+val BagTangerine = Color(0xFFF59B4C)
+val BagTangerineSoft = Color(0xFFFFF3E6)
+val BagTangerineDarkSoft = Color(0xFF3A2512)
+
+val CoinGold = Color(0xFFF59E0B)
+val CoinGoldDeep = Color(0xFFD97706)
+val CoinGoldSoft = Color(0xFFFEF3C7)
+val CoinGoldDarkSoft = Color(0xFF3A2B0A)
 
 // ── Strict Semantic Progress Colors ───────────────────────────────────────────
 /** Progress < 50% — Crimson Red */

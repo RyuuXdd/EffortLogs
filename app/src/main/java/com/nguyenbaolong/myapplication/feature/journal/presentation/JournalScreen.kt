@@ -42,6 +42,7 @@ import com.nguyenbaolong.myapplication.core.utils.getCategoryColor
 import com.nguyenbaolong.myapplication.core.utils.getCategoryDarkBg
 import com.nguyenbaolong.myapplication.core.utils.getCategoryName
 import com.nguyenbaolong.myapplication.core.utils.getCategoryIcon
+import com.nguyenbaolong.myapplication.core.i18n.toSpeechLocaleTag
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
 import com.nguyenbaolong.myapplication.core.ui.MascotMood
@@ -51,7 +52,10 @@ import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityCatego
 import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityLogEntity
 import com.nguyenbaolong.myapplication.feature.journal.data.local.InputType
 import com.nguyenbaolong.myapplication.feature.settings.EnergyLevel
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.feature.task.presentation.TimeOfDaySelector
 import com.nguyenbaolong.myapplication.ui.theme.*
 import java.time.DayOfWeek
@@ -83,6 +87,9 @@ fun JournalScreen(
 
     val voiceManager = remember { VoiceInputManager(context) }
     val voiceState by voiceManager.voiceState.collectAsStateWithLifecycle()
+    val activeLanguage = LocalAppLanguage.current
+    val strings = LocalAppStrings.current
+    val speechLocaleTag = toSpeechLocaleTag(activeLanguage)
 
     DisposableEffect(Unit) {
         onDispose {
@@ -107,12 +114,24 @@ fun JournalScreen(
     ) { isGranted ->
         if (isGranted) {
             try {
-                systemSpeechLauncher.launch(voiceManager.createSpeechIntent())
+                systemSpeechLauncher.launch(
+                    voiceManager.createSpeechIntent(
+                        languageTag = speechLocaleTag,
+                        prompt = strings.voicePrompt
+                    )
+                )
             } catch (e: Exception) {
                 voiceManager.startListening(
+                    languageTag = speechLocaleTag,
+                    prompt = strings.voicePrompt,
                     onAutoFallback = {
                         try {
-                            systemSpeechLauncher.launch(voiceManager.createSpeechIntent())
+                            systemSpeechLauncher.launch(
+                                voiceManager.createSpeechIntent(
+                                    languageTag = speechLocaleTag,
+                                    prompt = strings.voicePrompt
+                                )
+                            )
                         } catch (_: Exception) {}
                     }
                 )
@@ -132,12 +151,24 @@ fun JournalScreen(
             // Prioritize launching the system Google Voice recognizer directly
             // which works 100% reliably on Xiaomi / MIUI / HyperOS / Samsung / Pixel
             try {
-                systemSpeechLauncher.launch(voiceManager.createSpeechIntent())
+                systemSpeechLauncher.launch(
+                    voiceManager.createSpeechIntent(
+                        languageTag = speechLocaleTag,
+                        prompt = strings.voicePrompt
+                    )
+                )
             } catch (e: Exception) {
                 voiceManager.startListening(
+                    languageTag = speechLocaleTag,
+                    prompt = strings.voicePrompt,
                     onAutoFallback = {
                         try {
-                            systemSpeechLauncher.launch(voiceManager.createSpeechIntent())
+                            systemSpeechLauncher.launch(
+                                voiceManager.createSpeechIntent(
+                                    languageTag = speechLocaleTag,
+                                    prompt = strings.voicePrompt
+                                )
+                            )
                         } catch (_: Exception) {}
                     }
                 )
@@ -200,7 +231,7 @@ fun JournalScreen(
                             Spacer(Modifier.width(8.dp))
                             val durLabel = echoLog.durationMinutes?.let { " (${it}m)" } ?: ""
                             Text(
-                                text = "$daysAgo days ago: ${echoLog.detectedAction}$durLabel",
+                                text = "${strings.daysAgoFormat(daysAgo)}: ${echoLog.detectedAction}$durLabel",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -256,7 +287,7 @@ fun JournalScreen(
                         AnimatedVoiceWaveform(isActive = true)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Listening... speak naturally",
+                            text = strings.voiceListening,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
@@ -267,21 +298,12 @@ fun JournalScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // 2b. Subtle Live Effort Action Strip: Start Focus Sprint / Breathing
+            // 2b. Compact Start Focus Pill (zero wordy hint text)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Log past work above, or start live:",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -294,13 +316,13 @@ fun JournalScreen(
                     ) {
                         Icon(
                             imageVector = AppIcons.Reminder,
-                            contentDescription = "Start Focus Sprint",
+                            contentDescription = strings.startFocus,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "Start Focus",
+                            text = strings.startFocus,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -350,7 +372,7 @@ fun JournalScreen(
                         ) {
                             if (morningLogs.isNotEmpty()) {
                                 item(key = "journal_header_morning") {
-                                    SectionHeader(title = "MORNING", count = morningLogs.size)
+                                    SectionHeader(title = strings.morning.uppercase(), count = morningLogs.size)
                                 }
                                 items(morningLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
@@ -367,7 +389,7 @@ fun JournalScreen(
 
                             if (afternoonLogs.isNotEmpty()) {
                                 item(key = "journal_header_afternoon") {
-                                    SectionHeader(title = "AFTERNOON", count = afternoonLogs.size)
+                                    SectionHeader(title = strings.afternoon.uppercase(), count = afternoonLogs.size)
                                 }
                                 items(afternoonLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
@@ -384,7 +406,7 @@ fun JournalScreen(
 
                             if (eveningLogs.isNotEmpty()) {
                                 item(key = "journal_header_evening") {
-                                    SectionHeader(title = "EVENING", count = eveningLogs.size)
+                                    SectionHeader(title = strings.evening.uppercase(), count = eveningLogs.size)
                                 }
                                 items(eveningLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
@@ -401,7 +423,7 @@ fun JournalScreen(
 
                             if (otherLogs.isNotEmpty()) {
                                 item(key = "journal_header_other") {
-                                    SectionHeader(title = "OTHER", count = otherLogs.size)
+                                    SectionHeader(title = strings.other.uppercase(), count = otherLogs.size)
                                 }
                                 items(otherLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
@@ -433,6 +455,11 @@ fun JournalScreen(
                     if (energyLevel != null) {
                         settingsManager?.setLogEnergy(insertedId, energyLevel)
                     }
+                    settingsManager?.awardCoinsOnce(
+                        rewardKey = CoinRewardEngine.journalRewardKey(insertedId),
+                        amount = CoinRewardEngine.JOURNAL_LOG_SAVED,
+                        reason = strings.coinJournalSaved
+                    )
                 }
             },
             onReRecordVoice = {
@@ -919,6 +946,7 @@ private fun ModernJournalEmptyState(
     onSampleClick: (String) -> Unit,
     onMicClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -942,23 +970,16 @@ private fun ModernJournalEmptyState(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "No Activities Logged Yet",
-                style = MaterialTheme.typography.titleMedium,
+                text = strings.journalInputHint,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Text(
-                text = "Tap the microphone or type above to capture your effort.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "Quick examples — tap to try:",
+                text = strings.quickExamplesLabel,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -966,11 +987,10 @@ private fun ModernJournalEmptyState(
 
             Spacer(Modifier.height(8.dp))
 
-            val samples = listOf(
-                AppIcons.Study to "Studied math for 2 hours this morning",
-                AppIcons.Fitness to "Gym workout for 45 minutes tonight",
-                AppIcons.Work to "Team meeting for one hour this afternoon"
-            )
+            val sampleIcons = listOf(AppIcons.Study, AppIcons.Fitness, AppIcons.Work)
+            val samples = strings.quickExamples.mapIndexed { idx, text ->
+                sampleIcons.getOrElse(idx) { AppIcons.Sparkle } to text
+            }
 
             samples.forEach { (icon, sampleText) ->
                 Surface(

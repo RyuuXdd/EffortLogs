@@ -2,6 +2,7 @@ package com.nguyenbaolong.myapplication.navigation
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -38,6 +40,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nguyenbaolong.myapplication.core.di.AppContainer
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.CoinRewardNotificationHost
+import com.nguyenbaolong.myapplication.core.ui.NavDockIcon
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModelFactory
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalScreen
@@ -54,6 +58,7 @@ import com.nguyenbaolong.myapplication.feature.stats.presentation.StatsViewModel
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModelFactory
 import com.nguyenbaolong.myapplication.feature.today.presentation.TodayScreen
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
@@ -113,24 +118,25 @@ fun AppNavigation(
             }
         )
     } else {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                FloatingBottomNavDock(
-                    items = bottomNavItems,
-                    currentRoute = currentRoute,
-                    onSelect = { screen ->
-                        navController.navigate(screen.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    FloatingBottomNavDock(
+                        items = bottomNavItems,
+                        currentRoute = currentRoute,
+                        onSelect = { screen ->
+                            navController.navigate(screen.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
                         }
-                    }
-                )
-            }
-        ) { innerPadding ->
+                    )
+                }
+            ) { innerPadding ->
             NavHost(
                 navController = navController,
                 startDestination = if (startWithVoice) Screen.Journal.route else Screen.Today.route,
@@ -231,13 +237,20 @@ fun AppNavigation(
                     )
                 }
             }
+            }
+
+            // Global non-blocking Effort Coin reward banner
+            CoinRewardNotificationHost(
+                coinRewards = container.settingsManager.coinRewards,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
     }
 }
 
 /**
- * Modern Floating Soft-Elevated Dock with animated active pill,
- * crisp AppIcons, haptic feedback, and strict single-line labels.
+ * Cozy Illustrated Bottom Navigation Dock with custom multi-tone flat-vector icons,
+ * soft active pill highlight, haptic feedback, and strict single-line labels.
  */
 @Composable
 private fun FloatingBottomNavDock(
@@ -246,78 +259,85 @@ private fun FloatingBottomNavDock(
     onSelect: (Screen) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
+    val strings = LocalAppStrings.current
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+    Surface(
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            shadowElevation = 4.dp,
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEach { screen ->
-                    val isSelected = currentRoute == screen.route ||
-                        (screen == Screen.Planner && currentRoute?.startsWith("planner") == true)
+            items.forEach { screen ->
+                val isSelected = currentRoute == screen.route ||
+                    (screen == Screen.Planner && currentRoute?.startsWith("planner") == true)
 
-                    val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "navPillColor"
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "navContentColor"
-                    )
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+                    label = "navPillColor"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+                    label = "navLabelColor"
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.08f else 1f,
+                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+                    label = "navIconScale"
+                )
 
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(pillColor)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                if (!isSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelect(screen)
-                                }
+                val localizedLabel = when (screen) {
+                    Screen.Today -> strings.navToday
+                    Screen.Planner -> strings.navPlanner
+                    Screen.Journal -> strings.navJournal
+                    Screen.Progress -> strings.navStats
+                    Screen.Profile -> strings.navSettings
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(pillColor)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            if (!isSelected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(screen)
                             }
-                            .padding(vertical = 7.dp, horizontal = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = screen.icon,
-                            contentDescription = screen.label,
-                            tint = contentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = screen.label,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = contentColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                        }
+                        .padding(vertical = 6.dp, horizontal = 2.dp)
+                ) {
+                    NavDockIcon(
+                        route = screen.route,
+                        isSelected = isSelected,
+                        size = 24.dp,
+                        modifier = Modifier.scale(iconScale)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = localizedLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = labelColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

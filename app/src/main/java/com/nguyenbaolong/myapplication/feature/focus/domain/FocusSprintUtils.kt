@@ -73,4 +73,28 @@ object FocusSprintUtils {
             BreathingPhase.HOLD_OUT -> minScale
         }
     }
+
+    fun localizedPhaseLabel(phase: BreathingPhase, isVietnamese: Boolean): String {
+        if (!isVietnamese) return phase.label
+        return when (phase) {
+            BreathingPhase.INHALE -> "Hít vào"
+            BreathingPhase.HOLD_IN -> "Giữ nhịp"
+            BreathingPhase.EXHALE -> "Thở ra"
+            BreathingPhase.HOLD_OUT -> "Giữ nhịp"
+        }
+    }
+
+    fun localizedPhaseInstruction(phase: BreathingPhase, isVietnamese: Boolean): String {
+        if (!isVietnamese) return phase.instruction
+        return when (phase) {
+            BreathingPhase.INHALE -> "Hít chậm bằng mũi trong 4 giây"
+            BreathingPhase.HOLD_IN -> "Giữ hơi nhẹ nhàng, thả lỏng vai"
+            BreathingPhase.EXHALE -> "Thở ra từ từ, trút bỏ căng thẳng"
+            BreathingPhase.HOLD_OUT -> "Nghỉ nhịp êm ái trước hơi tiếp theo"
+        }
+    }
+
+    fun suggestionsFor(isVietnamese: Boolean): List<String> =
+        if (isVietnamese) listOf("Học sâu", "Lập trình", "Đọc sách", "Viết lách")
+        else quickFocusSuggestions
 }

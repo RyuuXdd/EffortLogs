@@ -56,7 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotCatalog
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotLoadout
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
+import com.nguyenbaolong.myapplication.ui.theme.LocalMascotLoadout
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
 import com.nguyenbaolong.myapplication.ui.theme.MascotBeak
 import com.nguyenbaolong.myapplication.ui.theme.MascotBlush
@@ -112,6 +115,7 @@ fun EffortMascot(
     interactive: Boolean = true,
     showSpeechBubbleOnTap: Boolean = true,
     cheerMessages: List<String> = DefaultCheerMessages,
+    loadout: MascotLoadout = LocalMascotLoadout.current,
     onTap: (() -> Unit)? = null
 ) {
     val reduceMotion = LocalReduceMotion.current
@@ -299,7 +303,8 @@ fun EffortMascot(
                     wingAngle = totalWingAngle,
                     breathPhase = effectiveBreath,
                     orbitAngle = effectiveOrbit,
-                    jumpProgress = (-jumpOffsetY.value / 18f).coerceIn(0f, 1f)
+                    jumpProgress = (-jumpOffsetY.value / 18f).coerceIn(0f, 1f),
+                    loadout = loadout
                 )
             }
         }
@@ -313,13 +318,18 @@ private fun DrawScope.drawEffyMascot(
     wingAngle: Float,
     breathPhase: Float,
     orbitAngle: Float,
-    jumpProgress: Float
+    jumpProgress: Float,
+    loadout: MascotLoadout = MascotLoadout.Default
 ) {
     val w = size.width
     val h = size.height
     val cx = w * 0.5f
     val cy = h * 0.56f
     val r = min(w, h) * 0.34f
+    val palette = MascotCatalog.featherPaletteFor(loadout.featherColorId)
+    val hasCustomHeadwear = loadout.headwearId != MascotCatalog.NONE_HEADWEAR
+    val hasCustomNeck = loadout.neckOutfitId != MascotCatalog.NONE_NECK
+    val hasCustomHandheld = loadout.handheldId != MascotCatalog.NONE_HANDHELD
 
     // 1. Subtle stage halo / orbiting stars (behind mascot)
     if (stageNumber == 3) {
@@ -344,9 +354,23 @@ private fun DrawScope.drawEffyMascot(
             drawFourPointStar(
                 center = Offset(sx, sy),
                 radius = r * (if (i == 0) 0.15f else 0.11f),
-                color = if (i == 1) MascotOrange else Color(0xFFF59E0B)
+                color = if (i == 1) palette.body else Color(0xFFF59E0B)
             )
         }
+    }
+
+    // 1b. Hero Cape layer behind body (if equipped)
+    if (loadout.neckOutfitId == MascotCatalog.NECK_CAPE) {
+        val capeSway = breathPhase * r * 0.06f
+        val capePath = Path().apply {
+            moveTo(cx - r * 0.68f, cy + r * 0.14f)
+            quadraticTo(cx - r * 1.18f, cy + r * 0.56f, cx - r * 1.05f - capeSway, cy + r * 0.96f)
+            quadraticTo(cx, cy + r * 1.06f, cx + r * 1.05f + capeSway, cy + r * 0.96f)
+            quadraticTo(cx + r * 1.18f, cy + r * 0.56f, cx + r * 0.68f, cy + r * 0.14f)
+            close()
+        }
+        drawPath(capePath, color = Color(0xFF7C3AED))
+        drawPath(capePath, color = Color(0xFF5B21B6), style = Stroke(width = r * 0.045f))
     }
 
     // 2. Soft ground shadow (contracts gently on jump)
@@ -369,11 +393,11 @@ private fun DrawScope.drawEffyMascot(
         size = Size(r * 0.34f, r * 0.22f)
     )
 
-    // 4. Left & Right animated wings
+    // 4. Left & Right animated wings + Right-wing Handheld Prop
     val leftPivot = Offset(cx - r * 0.78f, cy + r * 0.08f)
     rotate(degrees = 14f + wingAngle, pivot = leftPivot) {
         drawOval(
-            color = MascotOrangeDeep,
+            color = palette.wing,
             topLeft = Offset(cx - r * 1.12f, cy - r * 0.08f),
             size = Size(r * 0.46f, r * 0.68f)
         )
@@ -382,10 +406,18 @@ private fun DrawScope.drawEffyMascot(
     val rightPivot = Offset(cx + r * 0.78f, cy + r * 0.08f)
     rotate(degrees = -14f - wingAngle, pivot = rightPivot) {
         drawOval(
-            color = MascotOrangeDeep,
+            color = palette.wing,
             topLeft = Offset(cx + r * 0.66f, cy - r * 0.08f),
             size = Size(r * 0.46f, r * 0.68f)
         )
+        if (hasCustomHandheld) {
+            drawHandheldProp(
+                handheldId = loadout.handheldId,
+                anchorX = cx + r * 1.00f,
+                anchorY = cy + r * 0.28f,
+                r = r
+            )
+        }
     }
 
     // 5. Top feather crest tufts (matches Effort Logs owl/penguin icon)
@@ -395,28 +427,28 @@ private fun DrawScope.drawEffyMascot(
         quadraticTo(cx + r * 0.22f, cy - r * 1.12f, cx + r * 0.28f, cy - r * 0.74f)
         close()
     }
-    drawPath(path = crestPath, color = MascotOrange)
+    drawPath(path = crestPath, color = palette.body)
 
-    // 6. Main plump rounded orange body
+    // 6. Main plump rounded body
     drawOval(
-        color = MascotOrange,
+        color = palette.body,
         topLeft = Offset(cx - r * 0.90f, cy - r * 0.86f),
         size = Size(r * 1.80f, r * 1.72f)
     )
 
     // 7. Warm cream owl-face mask & belly patch
     drawCircle(
-        color = MascotCream,
+        color = palette.belly,
         radius = r * 0.44f,
         center = Offset(cx - r * 0.26f, cy - r * 0.14f)
     )
     drawCircle(
-        color = MascotCream,
+        color = palette.belly,
         radius = r * 0.44f,
         center = Offset(cx + r * 0.26f, cy - r * 0.14f)
     )
     drawOval(
-        color = MascotCream,
+        color = palette.belly,
         topLeft = Offset(cx - r * 0.62f, cy - r * 0.10f),
         size = Size(r * 1.24f, r * 0.90f)
     )
@@ -479,12 +511,25 @@ private fun DrawScope.drawEffyMascot(
         )
     }
 
-    // 11. Stage-Specific Evolution Accessories
-    when (stageNumber) {
-        1 -> drawStage1Sprout(cx, cy, r, breathPhase)
-        2 -> drawStage2HeadbandAndNotebook(cx, cy, r)
-        3 -> drawStage3ScarfAndCrown(cx, cy, r)
-        4 -> drawStage4GoldenCrown(cx, cy, r)
+    // 11. Stage-Specific Evolution Accessories (only when not overridden by custom equipped outfit)
+    if (!hasCustomHeadwear && !hasCustomNeck) {
+        when (stageNumber) {
+            1 -> drawStage1Sprout(cx, cy, r, breathPhase)
+            2 -> drawStage2HeadbandAndNotebook(cx, cy, r)
+            3 -> drawStage3ScarfAndCrown(cx, cy, r)
+            4 -> drawStage4GoldenCrown(cx, cy, r)
+        }
+    }
+
+    // 11b. Equipped Cosmetic Layers (Neck/Outfit -> Eyewear -> Headwear)
+    if (hasCustomNeck) {
+        drawNeckOutfit(loadout.neckOutfitId, cx, cy, r)
+    }
+    if (loadout.eyewearId != MascotCatalog.NONE_EYEWEAR) {
+        drawEyewear(loadout.eyewearId, leftEyeCenter, rightEyeCenter, r)
+    }
+    if (hasCustomHeadwear) {
+        drawHeadwear(loadout.headwearId, cx, cy, r)
     }
 
     // 12. Mood-specific micro-accents (Sleepy "z" or Cheering sparkles)
@@ -718,4 +763,400 @@ private fun DrawScope.drawFourPointStar(center: Offset, radius: Float, color: Co
         close()
     }
     drawPath(path = path, color = color)
+}
+
+// ── Layered Equipped Cosmetic Drawers ─────────────────────────────────────────
+
+private fun DrawScope.drawHeadwear(headwearId: String, cx: Float, cy: Float, r: Float) {
+    when (headwearId) {
+        MascotCatalog.HEAD_BEANIE -> {
+            val dome = Path().apply {
+                moveTo(cx - r * 0.72f, cy - r * 0.56f)
+                quadraticTo(cx, cy - r * 1.48f, cx + r * 0.72f, cy - r * 0.56f)
+                close()
+            }
+            drawPath(dome, color = Color(0xFFEF4444))
+            drawRoundRect(
+                color = Color(0xFFB91C1C),
+                topLeft = Offset(cx - r * 0.76f, cy - r * 0.66f),
+                size = Size(r * 1.52f, r * 0.22f),
+                cornerRadius = CornerRadius(r * 0.10f, r * 0.10f)
+            )
+            // Pom-pom
+            drawCircle(color = Color(0xFFFEF3C7), radius = r * 0.16f, center = Offset(cx, cy - r * 1.12f))
+        }
+
+        MascotCatalog.HEAD_EXPLORER -> {
+            // Wide warm brim
+            drawOval(
+                color = Color(0xFFB45309),
+                topLeft = Offset(cx - r * 0.96f, cy - r * 0.78f),
+                size = Size(r * 1.92f, r * 0.30f)
+            )
+            // Hat crown
+            drawRoundRect(
+                color = Color(0xFFD97706),
+                topLeft = Offset(cx - r * 0.52f, cy - r * 1.12f),
+                size = Size(r * 1.04f, r * 0.46f),
+                cornerRadius = CornerRadius(r * 0.20f, r * 0.20f)
+            )
+            // Ribbon band
+            drawRect(
+                color = Color(0xFF78350F),
+                topLeft = Offset(cx - r * 0.52f, cy - r * 0.76f),
+                size = Size(r * 1.04f, r * 0.11f)
+            )
+        }
+
+        MascotCatalog.HEAD_EARMUFFS -> {
+            // Band curving over head (like Finch's iconic cozy earmuffs!)
+            drawArc(
+                color = Color(0xFF7C4A2D),
+                startAngle = 190f,
+                sweepAngle = 160f,
+                useCenter = false,
+                topLeft = Offset(cx - r * 0.94f, cy - r * 0.96f),
+                size = Size(r * 1.88f, r * 1.60f),
+                style = Stroke(width = r * 0.13f, cap = StrokeCap.Round)
+            )
+            // Fluffy cream & cocoa ear pads
+            drawOval(
+                color = Color(0xFFFFFBEB),
+                topLeft = Offset(cx - r * 1.08f, cy - r * 0.42f),
+                size = Size(r * 0.28f, r * 0.52f)
+            )
+            drawOval(
+                color = Color(0xFF7C4A2D),
+                topLeft = Offset(cx - r * 1.08f, cy - r * 0.38f),
+                size = Size(r * 0.16f, r * 0.44f)
+            )
+            drawOval(
+                color = Color(0xFFFFFBEB),
+                topLeft = Offset(cx + r * 0.80f, cy - r * 0.42f),
+                size = Size(r * 0.28f, r * 0.52f)
+            )
+            drawOval(
+                color = Color(0xFF7C4A2D),
+                topLeft = Offset(cx + r * 0.92f, cy - r * 0.38f),
+                size = Size(r * 0.16f, r * 0.44f)
+            )
+        }
+
+        MascotCatalog.HEAD_CAT_HOOD -> {
+            // Left & right cute cat ears on top of crown
+            val leftEar = Path().apply {
+                moveTo(cx - r * 0.62f, cy - r * 0.66f)
+                lineTo(cx - r * 0.48f, cy - r * 1.18f)
+                lineTo(cx - r * 0.14f, cy - r * 0.82f)
+                close()
+            }
+            val rightEar = Path().apply {
+                moveTo(cx + r * 0.62f, cy - r * 0.66f)
+                lineTo(cx + r * 0.48f, cy - r * 1.18f)
+                lineTo(cx + r * 0.14f, cy - r * 0.82f)
+                close()
+            }
+            drawPath(leftEar, color = Color(0xFFF472B6))
+            drawPath(rightEar, color = Color(0xFFF472B6))
+            val innerL = Path().apply {
+                moveTo(cx - r * 0.52f, cy - r * 0.74f)
+                lineTo(cx - r * 0.44f, cy - r * 1.04f)
+                lineTo(cx - r * 0.24f, cy - r * 0.82f)
+                close()
+            }
+            val innerR = Path().apply {
+                moveTo(cx + r * 0.52f, cy - r * 0.74f)
+                lineTo(cx + r * 0.44f, cy - r * 1.04f)
+                lineTo(cx + r * 0.24f, cy - r * 0.82f)
+                close()
+            }
+            drawPath(innerL, color = Color(0xFFFCE7F3))
+            drawPath(innerR, color = Color(0xFFFCE7F3))
+        }
+
+        MascotCatalog.HEAD_WIZARD -> {
+            drawOval(
+                color = Color(0xFF4338CA),
+                topLeft = Offset(cx - r * 0.94f, cy - r * 0.76f),
+                size = Size(r * 1.88f, r * 0.28f)
+            )
+            val cone = Path().apply {
+                moveTo(cx - r * 0.54f, cy - r * 0.64f)
+                lineTo(cx + r * 0.10f, cy - r * 1.56f)
+                lineTo(cx + r * 0.54f, cy - r * 0.64f)
+                close()
+            }
+            drawPath(cone, color = Color(0xFF6366F1))
+            drawFourPointStar(
+                center = Offset(cx - r * 0.04f, cy - r * 0.98f),
+                radius = r * 0.14f,
+                color = Color(0xFFFDE68A)
+            )
+        }
+
+        MascotCatalog.HEAD_CROWN -> {
+            drawStage4GoldenCrown(cx, cy, r)
+        }
+    }
+}
+
+private fun DrawScope.drawEyewear(
+    eyewearId: String,
+    leftEye: Offset,
+    rightEye: Offset,
+    r: Float
+) {
+    when (eyewearId) {
+        MascotCatalog.EYE_COOL_SHADES -> {
+            val frame = Color(0xFF0F172A)
+            val lensW = r * 0.46f
+            val lensH = r * 0.34f
+            // Bridge
+            drawLine(
+                color = frame,
+                start = Offset(leftEye.x + lensW * 0.38f, leftEye.y - lensH * 0.15f),
+                end = Offset(rightEye.x - lensW * 0.38f, rightEye.y - lensH * 0.15f),
+                strokeWidth = r * 0.08f,
+                cap = StrokeCap.Round
+            )
+            // Left & right dark shades with crisp white diagonal reflection
+            drawRoundRect(
+                color = frame,
+                topLeft = Offset(leftEye.x - lensW * 0.52f, leftEye.y - lensH * 0.48f),
+                size = Size(lensW, lensH),
+                cornerRadius = CornerRadius(r * 0.12f, r * 0.12f)
+            )
+            drawRoundRect(
+                color = frame,
+                topLeft = Offset(rightEye.x - lensW * 0.48f, rightEye.y - lensH * 0.48f),
+                size = Size(lensW, lensH),
+                cornerRadius = CornerRadius(r * 0.12f, r * 0.12f)
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.42f),
+                start = Offset(leftEye.x - lensW * 0.28f, leftEye.y - lensH * 0.25f),
+                end = Offset(leftEye.x - lensW * 0.05f, leftEye.y + lensH * 0.16f),
+                strokeWidth = r * 0.055f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.42f),
+                start = Offset(rightEye.x - lensW * 0.24f, rightEye.y - lensH * 0.25f),
+                end = Offset(rightEye.x - lensW * 0.02f, rightEye.y + lensH * 0.16f),
+                strokeWidth = r * 0.055f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MascotCatalog.EYE_ROUND_GLASSES -> {
+            val rim = Color(0xFF334155)
+            val lensR = r * 0.24f
+            drawCircle(color = Color.White.copy(alpha = 0.22f), radius = lensR, center = leftEye)
+            drawCircle(color = Color.White.copy(alpha = 0.22f), radius = lensR, center = rightEye)
+            drawCircle(color = rim, radius = lensR, center = leftEye, style = Stroke(width = r * 0.06f))
+            drawCircle(color = rim, radius = lensR, center = rightEye, style = Stroke(width = r * 0.06f))
+            drawLine(
+                color = rim,
+                start = Offset(leftEye.x + lensR, leftEye.y),
+                end = Offset(rightEye.x - lensR, rightEye.y),
+                strokeWidth = r * 0.055f
+            )
+        }
+
+        MascotCatalog.EYE_STAR_SHADES -> {
+            val pink = Color(0xFFEC4899)
+            drawLine(
+                color = pink,
+                start = Offset(leftEye.x + r * 0.14f, leftEye.y),
+                end = Offset(rightEye.x - r * 0.14f, rightEye.y),
+                strokeWidth = r * 0.07f
+            )
+            drawFourPointStar(leftEye, r * 0.30f, pink)
+            drawFourPointStar(rightEye, r * 0.30f, pink)
+            drawFourPointStar(leftEye, r * 0.15f, Color(0xFFFDE68A))
+            drawFourPointStar(rightEye, r * 0.15f, Color(0xFFFDE68A))
+        }
+    }
+}
+
+private fun DrawScope.drawNeckOutfit(neckId: String, cx: Float, cy: Float, r: Float) {
+    val neckY = cy + r * 0.22f
+    when (neckId) {
+        MascotCatalog.NECK_BOWTIE -> {
+            val bowColor = Color(0xFFEF4444)
+            val leftWing = Path().apply {
+                moveTo(cx, neckY)
+                lineTo(cx - r * 0.34f, neckY - r * 0.16f)
+                lineTo(cx - r * 0.34f, neckY + r * 0.16f)
+                close()
+            }
+            val rightWing = Path().apply {
+                moveTo(cx, neckY)
+                lineTo(cx + r * 0.34f, neckY - r * 0.16f)
+                lineTo(cx + r * 0.34f, neckY + r * 0.16f)
+                close()
+            }
+            drawPath(leftWing, color = bowColor)
+            drawPath(rightWing, color = bowColor)
+            drawCircle(color = Color(0xFFB91C1C), radius = r * 0.09f, center = Offset(cx, neckY))
+        }
+
+        MascotCatalog.NECK_SCARF -> {
+            drawRoundRect(
+                color = Color(0xFF0EA5E9),
+                topLeft = Offset(cx - r * 0.68f, neckY - r * 0.08f),
+                size = Size(r * 1.36f, r * 0.24f),
+                cornerRadius = CornerRadius(r * 0.12f, r * 0.12f)
+            )
+            // Hanging knit scarf tail with cream stripe
+            drawRoundRect(
+                color = Color(0xFF0284C7),
+                topLeft = Offset(cx + r * 0.22f, neckY + r * 0.06f),
+                size = Size(r * 0.24f, r * 0.44f),
+                cornerRadius = CornerRadius(r * 0.08f, r * 0.08f)
+            )
+            drawRect(
+                color = Color(0xFFBAE6FD),
+                topLeft = Offset(cx + r * 0.22f, neckY + r * 0.34f),
+                size = Size(r * 0.24f, r * 0.06f)
+            )
+        }
+
+        MascotCatalog.NECK_HOODIE -> {
+            // Cozy emerald hoodie collar + tiny drawstrings
+            drawArc(
+                color = Color(0xFF10B981),
+                startAngle = 10f,
+                sweepAngle = 160f,
+                useCenter = false,
+                topLeft = Offset(cx - r * 0.72f, neckY - r * 0.24f),
+                size = Size(r * 1.44f, r * 0.56f),
+                style = Stroke(width = r * 0.18f, cap = StrokeCap.Round)
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(cx - r * 0.14f, neckY + r * 0.14f),
+                end = Offset(cx - r * 0.18f, neckY + r * 0.46f),
+                strokeWidth = r * 0.055f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(cx + r * 0.14f, neckY + r * 0.14f),
+                end = Offset(cx + r * 0.18f, neckY + r * 0.46f),
+                strokeWidth = r * 0.055f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MascotCatalog.NECK_CAPE -> {
+            // Golden clasp + collar band holding the cape drawn behind Effy
+            drawLine(
+                color = Color(0xFF5B21B6),
+                start = Offset(cx - r * 0.52f, neckY),
+                end = Offset(cx + r * 0.52f, neckY),
+                strokeWidth = r * 0.11f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = Color(0xFFF59E0B), radius = r * 0.11f, center = Offset(cx, neckY))
+        }
+    }
+}
+
+private fun DrawScope.drawHandheldProp(
+    handheldId: String,
+    anchorX: Float,
+    anchorY: Float,
+    r: Float
+) {
+    when (handheldId) {
+        MascotCatalog.HAND_BOOK -> {
+            drawRoundRect(
+                color = Color(0xFF2563EB),
+                topLeft = Offset(anchorX - r * 0.16f, anchorY - r * 0.24f),
+                size = Size(r * 0.42f, r * 0.50f),
+                cornerRadius = CornerRadius(r * 0.07f, r * 0.07f)
+            )
+            drawRect(
+                color = Color(0xFFEFF6FF),
+                topLeft = Offset(anchorX - r * 0.06f, anchorY - r * 0.14f),
+                size = Size(r * 0.24f, r * 0.14f)
+            )
+        }
+
+        MascotCatalog.HAND_COFFEE -> {
+            drawCircle(
+                color = Color(0xFF92400E),
+                radius = r * 0.10f,
+                center = Offset(anchorX + r * 0.24f, anchorY + r * 0.02f),
+                style = Stroke(width = r * 0.055f)
+            )
+            drawRoundRect(
+                color = Color(0xFFF5F5F4),
+                topLeft = Offset(anchorX - r * 0.12f, anchorY - r * 0.16f),
+                size = Size(r * 0.34f, r * 0.36f),
+                cornerRadius = CornerRadius(r * 0.07f, r * 0.07f)
+            )
+            drawRect(
+                color = Color(0xFFB45309),
+                topLeft = Offset(anchorX - r * 0.12f, anchorY - r * 0.02f),
+                size = Size(r * 0.34f, r * 0.10f)
+            )
+        }
+
+        MascotCatalog.HAND_DUMBBELL -> {
+            drawLine(
+                color = Color(0xFF64748B),
+                start = Offset(anchorX - r * 0.14f, anchorY + r * 0.18f),
+                end = Offset(anchorX + r * 0.30f, anchorY - r * 0.26f),
+                strokeWidth = r * 0.09f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = Color(0xFF334155), radius = r * 0.14f, center = Offset(anchorX - r * 0.14f, anchorY + r * 0.18f))
+            drawCircle(color = Color(0xFF334155), radius = r * 0.14f, center = Offset(anchorX + r * 0.30f, anchorY - r * 0.26f))
+        }
+
+        MascotCatalog.HAND_PENCIL_WAND -> {
+            drawLine(
+                color = Color(0xFFF59E0B),
+                start = Offset(anchorX - r * 0.06f, anchorY + r * 0.22f),
+                end = Offset(anchorX + r * 0.34f, anchorY - r * 0.42f),
+                strokeWidth = r * 0.11f,
+                cap = StrokeCap.Round
+            )
+            drawFourPointStar(
+                center = Offset(anchorX + r * 0.38f, anchorY - r * 0.48f),
+                radius = r * 0.18f,
+                color = Color(0xFFFDE68A)
+            )
+        }
+
+        MascotCatalog.HAND_SWORD -> {
+            // Hero adventure sword (inspired by Finch's iconic purple toy sword!)
+            val blade = Path().apply {
+                moveTo(anchorX - r * 0.02f, anchorY + r * 0.02f)
+                lineTo(anchorX + r * 0.42f, anchorY - r * 0.54f)
+                lineTo(anchorX + r * 0.46f, anchorY - r * 0.32f)
+                lineTo(anchorX + r * 0.12f, anchorY + r * 0.12f)
+                close()
+            }
+            drawPath(blade, color = Color(0xFFA855F7))
+            drawPath(blade, color = Color(0xFF6B21A8), style = Stroke(width = r * 0.035f))
+            // Crossguard & hilt
+            drawLine(
+                color = Color(0xFF6B21A8),
+                start = Offset(anchorX - r * 0.14f, anchorY - r * 0.08f),
+                end = Offset(anchorX + r * 0.20f, anchorY + r * 0.18f),
+                strokeWidth = r * 0.09f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFF581C87),
+                start = Offset(anchorX + r * 0.02f, anchorY + r * 0.06f),
+                end = Offset(anchorX - r * 0.12f, anchorY + r * 0.24f),
+                strokeWidth = r * 0.09f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
 }

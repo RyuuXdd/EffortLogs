@@ -2,6 +2,7 @@ package com.nguyenbaolong.myapplication.feature.habit.presentation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,10 +24,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.CoinRewardChip
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
 import com.nguyenbaolong.myapplication.core.ui.MascotMood
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.feature.habit.data.local.HabitEntity
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
+import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.ui.theme.*
 import java.time.DayOfWeek
@@ -48,9 +53,16 @@ fun HabitScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalAppStrings.current
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     val streakShields = appSettings?.streakShields ?: 1
+    val isDarkTheme = when (appSettings?.themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        else -> isSystemInDarkTheme()
+    }
+    val effectiveDate = DateUtils.getEffectiveDate(startOfDayHour = appSettings?.startOfDayHour ?: 5)
 
     var showAddDialog by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<HabitUiItem?>(null) }
@@ -90,7 +102,7 @@ fun HabitScreen(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(
-                                        text = "This week",
+                                        text = strings.thisWeek,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -168,7 +180,7 @@ fun HabitScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "ACTIVE HABITS • ${s.habits.size}",
+                                    text = strings.activeHabitsFormat(s.habits.size),
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -211,7 +223,20 @@ fun HabitScreen(
                             items(s.habits, key = { it.habit.id }) { item ->
                                 ModernHabitCard(
                                     item = item,
-                                    onToggle = { viewModel.toggleToday(item.habit.id) },
+                                    isDarkTheme = isDarkTheme,
+                                    onToggle = {
+                                        val willComplete = !item.completedToday
+                                        viewModel.toggleToday(item.habit.id)
+                                        if (willComplete) {
+                                            settingsManager?.addCompanionXp(15)
+                                            settingsManager?.awardCoinsOnce(
+                                                rewardKey = CoinRewardEngine.habitRewardKey(item.habit.id),
+                                                amount = CoinRewardEngine.HABIT_COMPLETE,
+                                                reason = strings.coinHabitDone,
+                                                effectiveDate = effectiveDate
+                                            )
+                                        }
+                                    },
                                     onEdit = { editingItem = item },
                                     onDelete = { viewModel.deleteHabit(item.habit) }
                                 )
@@ -249,16 +274,16 @@ fun HabitScreen(
                     modifier = Modifier.size(28.dp)
                 )
             },
-            title = { Text("Streak Shields ($streakShields/${SettingsManager.MAX_STREAK_SHIELDS})", fontWeight = FontWeight.Bold) },
+            title = { Text(strings.shieldTitleFormat(streakShields, SettingsManager.MAX_STREAK_SHIELDS), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Streak Shields are earned purely through real effort — you earn +1 Shield every ${SettingsManager.XP_PER_STREAK_SHIELD} XP (up to ${SettingsManager.MAX_STREAK_SHIELDS}). Shields protect your habit streaks on genuine sick or travel days.",
+                    text = strings.shieldDescriptionFormat(SettingsManager.XP_PER_STREAK_SHIELD, SettingsManager.MAX_STREAK_SHIELDS),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
-                Button(onClick = { showShieldTooltip = false }) { Text("Got it") }
+                Button(onClick = { showShieldTooltip = false }) { Text(strings.gotIt) }
             }
         )
     }
@@ -317,6 +342,7 @@ fun HabitScreen(
 @Composable
 private fun ModernHabitCard(
     item: HabitUiItem,
+    isDarkTheme: Boolean = false,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -420,8 +446,16 @@ private fun ModernHabitCard(
                     }
                 }
 
-                // Streak pill & Menu
+                // Coin reward chip (when unchecked), Streak pill & Menu
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!item.completedToday) {
+                        CoinRewardChip(
+                            amount = CoinRewardEngine.HABIT_COMPLETE,
+                            isDarkTheme = isDarkTheme,
+                            modifier = Modifier.padding(end = 5.dp)
+                        )
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = if (item.currentStreak > 0) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant,

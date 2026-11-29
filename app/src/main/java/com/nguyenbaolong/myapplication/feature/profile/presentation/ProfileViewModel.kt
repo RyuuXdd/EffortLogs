@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.feature.habit.data.repository.HabitRepository
 import com.nguyenbaolong.myapplication.feature.journal.data.repository.JournalRepository
 import com.nguyenbaolong.myapplication.feature.settings.AppSettings
@@ -69,6 +70,10 @@ class ProfileViewModel(
 
     fun setReduceMotion(enabled: Boolean) {
         settingsManager.setReduceMotion(enabled)
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        settingsManager.setAppLanguage(language)
     }
 
     fun wipeData(onComplete: (() -> Unit)? = null) {

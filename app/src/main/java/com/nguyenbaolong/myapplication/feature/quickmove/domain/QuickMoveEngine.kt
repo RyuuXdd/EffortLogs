@@ -408,4 +408,55 @@ object QuickMoveEngine {
         val secs = safe % 60
         return String.format(Locale.US, "%02d:%02d", mins, secs)
     }
+
+    fun localizedCategory(category: QuickMoveCategory, isVietnamese: Boolean): String {
+        if (!isVietnamese) return category.label
+        return when (category) {
+            QuickMoveCategory.ALL -> "Tất cả"
+            QuickMoveCategory.AT_DESK -> "Tại bàn"
+            QuickMoveCategory.ENERGIZE -> "Tỉnh táo"
+            QuickMoveCategory.STRENGTH -> "Sức mạnh"
+            QuickMoveCategory.STRETCH -> "Giãn cơ"
+        }
+    }
+
+    fun localizedExercise(exercise: QuickMoveExercise, isVietnamese: Boolean): QuickMoveExercise {
+        if (!isVietnamese) return exercise
+        val vi = viExerciseMap[exercise.id] ?: return exercise
+        return exercise.copy(
+            title = vi.first,
+            subtitle = vi.second,
+            instructions = vi.third
+        )
+    }
+
+    private val viExerciseMap: Map<String, Triple<String, String, List<String>>> = mapOf(
+        "desk_shoulder_neck" to Triple("Thả lỏng cổ & vai", "Giảm mỏi sau khi ngồi màn hình", listOf("Ngồi thẳng lưng, thả lỏng vai.", "Xoay tròn 2 vai ra sau 8 lần, ra trước 8 lần.", "Nghiêng nhẹ đầu sang phải 10s rồi đổi bên.")),
+        "desk_wrist_mobility" to Triple("Giãn cổ tay & cẳng tay", "Thư giãn bàn tay gõ phím", listOf("Duỗi thẳng 1 tay ra trước, lòng bàn tay hướng ngoài.", "Tay kia kéo nhẹ các ngón về sau 12 giây.", "Lắc thả lỏng và xoay cổ tay 10 vòng mỗi chiều.")),
+        "desk_spinal_twist" to Triple("Vặn xoắn cột sống tại ghế", "Giải tỏa căng cứng lưng giữa", listOf("Ngồi thẳng lưng gần mép ghế.", "Đặt tay phải ra lưng ghế, tay trái lên gối phải.", "Hít sâu, thở ra vặn nhẹ 30s rồi đổi bên.")),
+        "desk_leg_extensions" to Triple("Duỗi chân tại chỗ", "Tăng lưu thông máu đôi chân", listOf("Ngồi thẳng, hai tay bám nhẹ mép ghế.", "Duỗi thẳng chân phải, siết đùi 2 giây rồi hạ.", "Đổi chân luân phiên 8 lần mỗi bên.")),
+        "desk_eye_posture" to Triple("Thư giãn mắt 20-20-20", "Nghỉ mắt và chỉnh lại tư thế", listOf("Nhìn ra xa ít nhất 6 mét trong 20 giây.", "Thu cằm nhẹ để tai thẳng hàng với vai.", "Hít thở bụng sâu 3 nhịp chậm rãi.")),
+        "desk_chest_opener" to Triple("Mở ngực & thở chậm", "Giảm gù vai và dịu tâm trí", listOf("Đan tay sau lưng hoặc mở rộng khuỷu tay.", "Hít vào 4 giây đồng thời mở lồng ngực.", "Giữ 4s, thở ra 4s và nghỉ 4s.")),
+
+        "energize_jumping_jacks" to Triple("Bật nhảy Jumping Jacks", "Tăng nhịp tim xua tan buồn ngủ", listOf("Đứng thẳng, hai chân khép, tay thả lỏng.", "Bật nhảy mở chân đồng thời vung tay lên cao.", "Tiếp đất nhẹ bằng mũi chân, giữ nhịp đều.")),
+        "energize_high_knees" to Triple("Chạy nâng cao đùi", "Đốt năng lượng nhanh trong 30 giây", listOf("Đứng thẳng, gập khuỷu tay 90 độ.", "Nâng cao gối lên ngang hông luân phiên.", "Đánh tay theo nhịp, tiếp đất nhẹ nhàng.")),
+        "energize_butt_kicks" to Triple("Chạy gót chạm mông", "Đánh thức cơ đùi sau tức thì", listOf("Chạy nhẹ tại chỗ, lưng giữ thẳng.", "Hất gót chân chạm nhẹ về phía mông.", "Thả lỏng vai và giữ bước chân nhanh.")),
+        "energize_shadow_boxing" to Triple("Đấm gió xả stress", "Giải tỏa căng thẳng cực đã", listOf("Đứng tấn nhẹ, hai tay thủ trước cằm.", "Tung cú đấm thẳng trái - phải kèm xoay hông.", "Thở ra nhẹ mỗi cú đấm, không khóa khuỷu tay.")),
+        "energize_fast_feet" to Triple("Dậm chân nhanh tại chỗ", "Tăng phản xạ nhanh trong 45 giây", listOf("Hạ nhẹ trọng tâm, dồn lực vào mũi chân.", "Chạy dậm bước nhỏ thật nhanh và êm.", "Giữ ngực mở và hít thở đều.")),
+        "energize_march_reach" to Triple("Bước đều vươn tay cao", "Nạp năng lượng nhẹ nhàng toàn thân", listOf("Đi đều tại chỗ, nâng gối thoải mái.", "Vươn tay đối diện thẳng lên trần mỗi bước.", "Giữ lưng thẳng với nhịp điệu hào hứng.")),
+
+        "strength_squats" to Triple("Squat không tạ", "Khỏe chân và đánh thức nhóm cơ lớn", listOf("Đứng chân rộng bằng vai, mũi chân hơi mở.", "Đẩy hông ra sau ngồi xuống, ngực giữ thẳng.", "Đạp gót đứng lên và siết nhẹ mông.")),
+        "strength_pushups" to Triple("Hít đất 12 nhịp", "Kích hoạt thân trên và cơ lõi", listOf("Chống tay rộng hơn vai (trên sàn hoặc bàn chắc).", "Giữ người thẳng từ đầu đến gót khi hạ ngực.", "Thở ra đẩy người lên, khuỷu tay mở ~45 độ.")),
+        "strength_wall_sit" to Triple("Ngồi tựa tường Wall Sit", "Thử thách sức bền cơ đùi 45 giây", listOf("Áp sát lưng phẳng vào tường, bước chân ra trước.", "Trượt xuống đến khi đùi song song mặt sàn.", "Không chống tay lên đùi, hít thở đều đến hết giờ.")),
+        "strength_plank_hold" to Triple("Giữ Plank cơ lõi", "Vững cột sống và săn chắc bụng", listOf("Chống khuỷu tay ngay dưới vai.", "Siết bụng và mông tạo đường thẳng toàn thân.", "Nhìn chếch trước tay, không để võng lưng.")),
+        "strength_reverse_lunges" to Triple("Bước lùi chùng chân", "Tăng thăng bằng và sức mạnh chân", listOf("Đứng thẳng, hai tay chống hông.", "Bước 1 chân ra sau hạ hai gối gần góc 90 độ.", "Đạp gót chân trước đứng lên rồi đổi chân.")),
+        "strength_calf_raises" to Triple("Kiễng gót bắp chân", "Tăng sức bền cổ chân và giảm mỏi", listOf("Đứng thẳng, chân rộng bằng hông.", "Kiễng cao mũi chân, giữ 1 giây trên đỉnh.", "Hạ gót chậm rãi có kiểm soát và lặp lại.")),
+
+        "stretch_hip_quad" to Triple("Giãn hông & đùi trước", "Xóa tan mỏi mệt sau nhiều giờ ngồi", listOf("Đứng thẳng, 1 tay vịn nhẹ tường giữ thăng bằng.", "Gập gối chân kia, tay kéo nhẹ cổ chân ra sau.", "Giữ hai gối sát nhau 30s rồi đổi bên.")),
+        "stretch_thoracic_twist" to Triple("Đứng xoay thân trên", "Linh hoạt cột sống và lưng trên", listOf("Đứng chân rộng hơn vai, gối hơi chùng.", "Vung nhẹ hai tay xoay thân sang trái - phải.", "Xoay nhẹ gót chân sau theo đà tự nhiên.")),
+        "stretch_hamstring_fold" to Triple("Gập người thả lỏng lưng", "Giải áp lưng dưới và gân kheo", listOf("Đứng rộng bằng hông, đầu gối hơi chùng mềm.", "Gập từ hông, thả lỏng đầu và hai cánh tay.", "Lắc nhẹ rồi cuộn từng đốt sống đứng dậy.")),
+        "stretch_doorway_chest" to Triple("Mở vai & ngực ở khung cửa", "Chống gù lưng ngay lập tức", listOf("Đứng ở khung cửa, đặt cẳng tay lên hai bên.", "Bước nhẹ 1 chân tới trước cảm nhận ngực căng.", "Giữ lưng thẳng và hít thở sâu hết thời gian.")),
+        "stretch_standing_cat_cow" to Triple("Tư thế Mèo - Bò đứng", "Bôi trơn cột sống nhịp nhàng", listOf("Đứng hơi chùng gối, hai tay đặt trên đùi.", "Hít vào võng nhẹ lưng, ngước mắt nhìn trước.", "Thở ra cong lưng lên cao và thu cằm về ngực.")),
+        "stretch_side_bend" to Triple("Vươn tay nghiêng lườn", "Kéo giãn sâu hai bên cơ liên sườn", listOf("Đứng thẳng, đan tay vươn thẳng qua đầu.", "Nghiêng nhẹ sang phải, giữ gót trái bám sàn.", "Thở sâu 45s rồi nghiêng đổi sang bên trái."))
+    )
 }

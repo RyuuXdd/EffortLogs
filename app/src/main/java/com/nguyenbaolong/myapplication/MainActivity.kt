@@ -36,7 +36,9 @@ class MainActivity : ComponentActivity() {
 
             EffortLogsTheme(
                 darkTheme = isDark,
-                reduceMotion = settings.reduceMotion
+                reduceMotion = settings.reduceMotion,
+                mascotLoadout = settings.equippedLoadout,
+                appLanguage = settings.appLanguage
             ) {
                 AppNavigation(
                     container = container,

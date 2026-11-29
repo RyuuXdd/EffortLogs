@@ -11,12 +11,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
+import com.nguyenbaolong.myapplication.core.i18n.AppStrings
+import com.nguyenbaolong.myapplication.core.i18n.EnStrings
+import com.nguyenbaolong.myapplication.core.i18n.appStringsFor
+import com.nguyenbaolong.myapplication.core.i18n.resolveEffectiveLanguage
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotLoadout
 
 /**
  * CompositionLocal propagating the user's "Reduce Motion" accessibility preference
  * so all custom motion primitives and mascot animations degrade gracefully.
  */
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/**
+ * CompositionLocal propagating the user's currently equipped [MascotLoadout] so Effy wears
+ * their outfit, eyewear, handheld prop, and feather palette consistently across every screen.
+ */
+val LocalMascotLoadout = staticCompositionLocalOf { MascotLoadout.Default }
+
+/**
+ * CompositionLocal providing instant reactive bilingual strings ([EnStrings] / [ViStrings])
+ * with zero Activity restart when switching language in Settings.
+ */
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { EnStrings }
+
+/**
+ * CompositionLocal providing the resolved concrete [AppLanguage] ([AppLanguage.VI] or [AppLanguage.EN]).
+ */
+val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.EN }
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
@@ -66,6 +89,8 @@ private val DarkColorScheme = darkColorScheme(
 fun EffortLogsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     reduceMotion: Boolean = false,
+    mascotLoadout: MascotLoadout = MascotLoadout.Default,
+    appLanguage: AppLanguage = AppLanguage.SYSTEM,
     dynamicColor: Boolean = false, // Disabled so the curated Editorial Minimalist palette applies consistently
     content: @Composable () -> Unit
 ) {
@@ -78,7 +103,15 @@ fun EffortLogsTheme(
         else -> LightColorScheme
     }
 
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+    val resolvedLanguage = resolveEffectiveLanguage(appLanguage)
+    val strings = appStringsFor(appLanguage)
+
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        LocalMascotLoadout provides mascotLoadout,
+        LocalAppLanguage provides resolvedLanguage,
+        LocalAppStrings provides strings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

@@ -2,10 +2,23 @@ package com.nguyenbaolong.myapplication.feature.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
+import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEvent
+import com.nguyenbaolong.myapplication.feature.shop.domain.CosmeticItem
+import com.nguyenbaolong.myapplication.feature.shop.domain.CosmeticSlot
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotCatalog
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotLoadout
+import com.nguyenbaolong.myapplication.feature.shop.domain.PurchaseResult
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicLong
 
 enum class AppThemeMode {
     SYSTEM,
@@ -41,7 +54,15 @@ data class AppSettings(
     val quickMovesTodayEpochDay: Long = 0L,
     val quickMovesTotalCount: Int = 0,
     val streakShields: Int = 1,
-    val logEnergyMap: Map<Long, EnergyLevel> = emptyMap()
+    val logEnergyMap: Map<Long, EnergyLevel> = emptyMap(),
+    val selectedHabitatId: String = HabitatTheme.SUNNY_MEADOW.id,
+    val effortCoins: Int = CoinRewardEngine.WELCOME_BONUS_COINS,
+    val totalCoinsEarned: Int = 0,
+    val dailyRewardedKeys: Set<String> = emptySet(),
+    val dailyRewardedEpochDay: Long = 0L,
+    val ownedCosmeticIds: Set<String> = MascotCatalog.defaultFreeIds,
+    val equippedLoadout: MascotLoadout = MascotLoadout.Default,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM
 )
 
 class SettingsManager internal constructor(
@@ -53,6 +74,11 @@ class SettingsManager internal constructor(
 
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private val _coinRewards = MutableSharedFlow<CoinRewardEvent>(extraBufferCapacity = 16)
+    val coinRewards: SharedFlow<CoinRewardEvent> = _coinRewards.asSharedFlow()
+
+    private val coinEventSeq = AtomicLong(1L)
 
     companion object {
         const val MAX_STREAK_SHIELDS = 3
@@ -82,9 +108,30 @@ class SettingsManager internal constructor(
             quickMovesTodayEpochDay = prefs.getLong("quick_moves_today_epoch_day", 0L),
             quickMovesTotalCount = prefs.getInt("quick_moves_total", 0).coerceAtLeast(0),
             streakShields = prefs.getInt("streak_shields", 1).coerceIn(0, MAX_STREAK_SHIELDS),
-            logEnergyMap = parseEnergyMap(rawEnergy)
+            logEnergyMap = parseEnergyMap(rawEnergy),
+            selectedHabitatId = HabitatTheme.fromId(prefs.getString("selected_habitat_id", null)).id,
+            effortCoins = prefs.getInt("effort_coins", CoinRewardEngine.WELCOME_BONUS_COINS).coerceAtLeast(0),
+            totalCoinsEarned = prefs.getInt("total_coins_earned", 0).coerceAtLeast(0),
+            dailyRewardedKeys = parseStringSet(prefs.getString("daily_rewarded_keys", "") ?: ""),
+            dailyRewardedEpochDay = prefs.getLong("daily_rewarded_epoch_day", 0L),
+            ownedCosmeticIds = MascotCatalog.defaultFreeIds + parseStringSet(prefs.getString("owned_cosmetic_ids", "") ?: ""),
+            equippedLoadout = MascotLoadout(
+                headwearId = prefs.getString("equipped_headwear", MascotCatalog.NONE_HEADWEAR) ?: MascotCatalog.NONE_HEADWEAR,
+                eyewearId = prefs.getString("equipped_eyewear", MascotCatalog.NONE_EYEWEAR) ?: MascotCatalog.NONE_EYEWEAR,
+                neckOutfitId = prefs.getString("equipped_neck", MascotCatalog.NONE_NECK) ?: MascotCatalog.NONE_NECK,
+                handheldId = prefs.getString("equipped_handheld", MascotCatalog.NONE_HANDHELD) ?: MascotCatalog.NONE_HANDHELD,
+                featherColorId = prefs.getString("equipped_feather_color", MascotCatalog.COLOR_TANGERINE) ?: MascotCatalog.COLOR_TANGERINE
+            ),
+            appLanguage = AppLanguage.fromName(prefs.getString("app_language", AppLanguage.SYSTEM.name))
         )
     }
+
+    private fun parseStringSet(raw: String): Set<String> =
+        if (raw.isBlank()) emptySet()
+        else raw.split("|").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+    private fun serializeStringSet(values: Set<String>): String =
+        values.joinToString("|")
 
     private fun parseEnergyMap(raw: String): Map<Long, EnergyLevel> {
         if (raw.isBlank()) return emptyMap()
@@ -179,6 +226,18 @@ class SettingsManager internal constructor(
         _settings.value = _settings.value.copy(reduceMotion = enabled)
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        prefs.edit().putString("app_language", language.name).apply()
+        _settings.value = _settings.value.copy(appLanguage = language)
+    }
+
+    /** Persists the user's selected [HabitatTheme] ID with safe fallback to Sunny Meadow. */
+    fun setSelectedHabitat(habitatId: String) {
+        val resolvedId = HabitatTheme.fromId(habitatId).id
+        prefs.edit().putString("selected_habitat_id", resolvedId).apply()
+        _settings.value = _settings.value.copy(selectedHabitatId = resolvedId)
+    }
+
     /**
      * Stores or clears the optional Energy Pulse tag for an Effort Journal entry [logId]
      * without altering the Room database schema.
@@ -244,6 +303,167 @@ class SettingsManager internal constructor(
         } else {
             0
         }
+    }
+
+    /**
+     * Awards repeatable Effort Coins (e.g., Quick Move, Focus Sprint, Box Breathing)
+     * and emits a [CoinRewardEvent] for the global notification host.
+     */
+    fun awardCoins(amount: Int, reason: String): CoinRewardEvent? {
+        if (amount <= 0) return null
+        val current = _settings.value
+        val newBalance = (current.effortCoins + amount).coerceAtLeast(0)
+        val newTotal = (current.totalCoinsEarned + amount).coerceAtLeast(0)
+
+        prefs.edit()
+            .putInt("effort_coins", newBalance)
+            .putInt("total_coins_earned", newTotal)
+            .apply()
+
+        _settings.value = current.copy(
+            effortCoins = newBalance,
+            totalCoinsEarned = newTotal
+        )
+
+        val event = CoinRewardEvent(
+            id = coinEventSeq.getAndIncrement(),
+            amount = amount,
+            newBalance = newBalance,
+            reason = reason
+        )
+        _coinRewards.tryEmit(event)
+        return event
+    }
+
+    /**
+     * Anti-farming coin award: grants [amount] coins at most once per [rewardKey] on [effectiveDate].
+     * Automatically clears claimed keys when [effectiveDate] advances to a new logical day.
+     */
+    fun awardCoinsOnce(
+        rewardKey: String,
+        amount: Int,
+        reason: String,
+        effectiveDate: LocalDate = LocalDate.now()
+    ): CoinRewardEvent? {
+        if (amount <= 0 || rewardKey.isBlank()) return null
+        val current = _settings.value
+        val targetEpochDay = effectiveDate.toEpochDay()
+        val activeKeys = if (current.dailyRewardedEpochDay == targetEpochDay) {
+            current.dailyRewardedKeys
+        } else {
+            emptySet()
+        }
+
+        if (rewardKey in activeKeys) {
+            return null
+        }
+
+        val updatedKeys = activeKeys + rewardKey
+        val newBalance = (current.effortCoins + amount).coerceAtLeast(0)
+        val newTotal = (current.totalCoinsEarned + amount).coerceAtLeast(0)
+
+        prefs.edit()
+            .putInt("effort_coins", newBalance)
+            .putInt("total_coins_earned", newTotal)
+            .putString("daily_rewarded_keys", serializeStringSet(updatedKeys))
+            .putLong("daily_rewarded_epoch_day", targetEpochDay)
+            .apply()
+
+        _settings.value = current.copy(
+            effortCoins = newBalance,
+            totalCoinsEarned = newTotal,
+            dailyRewardedKeys = updatedKeys,
+            dailyRewardedEpochDay = targetEpochDay
+        )
+
+        val event = CoinRewardEvent(
+            id = coinEventSeq.getAndIncrement(),
+            amount = amount,
+            newBalance = newBalance,
+            reason = reason
+        )
+        _coinRewards.tryEmit(event)
+        return event
+    }
+
+    /** Returns true if [rewardKey] has already been claimed on [effectiveDate]. */
+    fun hasClaimedReward(rewardKey: String, effectiveDate: LocalDate = LocalDate.now()): Boolean {
+        val current = _settings.value
+        return current.dailyRewardedEpochDay == effectiveDate.toEpochDay() &&
+            rewardKey in current.dailyRewardedKeys
+    }
+
+    /**
+     * Atomically spends [amount] Effort Coins if balance is sufficient.
+     * Returns `true` on success or `false` without mutating state when funds are insufficient.
+     */
+    fun spendCoins(amount: Int): Boolean {
+        if (amount < 0) return false
+        if (amount == 0) return true
+        val current = _settings.value
+        if (current.effortCoins < amount) return false
+
+        val newBalance = current.effortCoins - amount
+        prefs.edit().putInt("effort_coins", newBalance).apply()
+        _settings.value = current.copy(effortCoins = newBalance)
+        return true
+    }
+
+    /**
+     * Atomically purchases [item] using Effort Coins if not yet owned and balance is sufficient.
+     */
+    fun purchaseCosmetic(item: CosmeticItem): PurchaseResult {
+        val current = _settings.value
+        if (item.isDefaultFree || item.id in current.ownedCosmeticIds) {
+            return PurchaseResult.AlreadyOwned
+        }
+        if (current.effortCoins < item.priceCoins) {
+            return PurchaseResult.InsufficientCoins(missing = item.priceCoins - current.effortCoins)
+        }
+
+        val newBalance = current.effortCoins - item.priceCoins
+        val updatedOwned = current.ownedCosmeticIds + item.id
+
+        prefs.edit()
+            .putInt("effort_coins", newBalance)
+            .putString("owned_cosmetic_ids", serializeStringSet(updatedOwned))
+            .apply()
+
+        _settings.value = current.copy(
+            effortCoins = newBalance,
+            ownedCosmeticIds = updatedOwned
+        )
+        return PurchaseResult.Success
+    }
+
+    /**
+     * Equips an owned [item] into its corresponding slot (or updates [selectedHabitatId] for habitats).
+     * Returns `false` if the user does not own the item yet.
+     */
+    fun equipCosmetic(item: CosmeticItem): Boolean {
+        val current = _settings.value
+        if (!item.isDefaultFree && item.id !in current.ownedCosmeticIds) {
+            return false
+        }
+
+        if (item.slot == CosmeticSlot.HABITAT) {
+            setSelectedHabitat(item.id)
+            return true
+        }
+
+        val updatedLoadout = current.equippedLoadout.withItem(item)
+        val prefKey = when (item.slot) {
+            CosmeticSlot.HEADWEAR -> "equipped_headwear"
+            CosmeticSlot.EYEWEAR -> "equipped_eyewear"
+            CosmeticSlot.NECK_OUTFIT -> "equipped_neck"
+            CosmeticSlot.HANDHELD -> "equipped_handheld"
+            CosmeticSlot.FEATHER_COLOR -> "equipped_feather_color"
+            CosmeticSlot.HABITAT -> return true
+        }
+
+        prefs.edit().putString(prefKey, item.id).apply()
+        _settings.value = current.copy(equippedLoadout = updatedLoadout)
+        return true
     }
 
     fun clearAllSettings() {

@@ -47,14 +47,17 @@ class VoiceInputManager(private val context: Context) {
 
     fun isSystemRecognitionAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    fun createSpeechIntent(): Intent {
+    fun createSpeechIntent(
+        languageTag: String = Locale.getDefault().toLanguageTag(),
+        prompt: String = "Speak effort (e.g. 'Studied English for 30 minutes this morning')"
+    ): Intent {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak effort (e.g. 'Studied English for 30 minutes this morning')")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -66,7 +69,11 @@ class VoiceInputManager(private val context: Context) {
      * If speech recognizer is busy or unavailable, it invokes [onAutoFallback] immediately
      * to seamlessly launch the system/Google speech recognizer without blocking the user.
      */
-    fun startListening(onAutoFallback: (() -> Unit)? = null) {
+    fun startListening(
+        languageTag: String = Locale.getDefault().toLanguageTag(),
+        prompt: String = "Speak effort (e.g. 'Studied English for 30 minutes this morning')",
+        onAutoFallback: (() -> Unit)? = null
+    ) {
         mainHandler.post {
             try {
                 destroy()
@@ -97,7 +104,7 @@ class VoiceInputManager(private val context: Context) {
 
                 speechRecognizer = recognizer
 
-                val intent = createSpeechIntent()
+                val intent = createSpeechIntent(languageTag = languageTag, prompt = prompt)
 
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
