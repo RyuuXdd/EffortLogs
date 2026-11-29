@@ -43,27 +43,43 @@ import com.nguyenbaolong.myapplication.core.utils.getCategoryDarkBg
 import com.nguyenbaolong.myapplication.core.utils.getCategoryName
 import com.nguyenbaolong.myapplication.core.utils.getCategoryIcon
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.EffortMascot
+import com.nguyenbaolong.myapplication.core.ui.MascotMood
+import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintSheet
 import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityCategory
 import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityLogEntity
 import com.nguyenbaolong.myapplication.feature.journal.data.local.InputType
+import com.nguyenbaolong.myapplication.feature.settings.EnergyLevel
+import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.presentation.TimeOfDaySelector
 import com.nguyenbaolong.myapplication.ui.theme.*
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 @Composable
 fun JournalScreen(
     viewModel: JournalViewModel,
+    settingsManager: SettingsManager? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
     val pendingConfirmation by viewModel.pendingConfirmation.collectAsStateWithLifecycle()
+    val allLogDates by viewModel.allLogDates.collectAsStateWithLifecycle()
+    val effortEcho by viewModel.effortEchoLog.collectAsStateWithLifecycle()
+    val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(null) })
+    val energyMap = appSettings?.logEnergyMap ?: emptyMap()
 
     var textInput by remember { mutableStateOf("") }
     var editingLog by remember { mutableStateOf<ActivityLogEntity?>(null) }
+    var showFocusSheet by remember { mutableStateOf(false) }
+    var echoDismissed by remember { mutableStateOf(false) }
 
     val voiceManager = remember { VoiceInputManager(context) }
     val voiceState by voiceManager.voiceState.collectAsStateWithLifecycle()
@@ -149,17 +165,68 @@ fun JournalScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
-            // 1. Date Switcher with Today Shortcut
-            ModernDateSwitcher(
+            // 1. 7-Day Mini Calendar Strip with Activity Dots
+            SevenDayCalendarStrip(
                 selectedDate = selectedDate,
-                onPrevious = { viewModel.setDate(selectedDate.minusDays(1)) },
-                onNext = { viewModel.setDate(selectedDate.plusDays(1)) },
+                logDates = allLogDates,
+                onSelectDate = { viewModel.setDate(it) },
+                onPreviousWeek = { viewModel.setDate(selectedDate.minusWeeks(1)) },
+                onNextWeek = { viewModel.setDate(selectedDate.plusWeeks(1)) },
                 onToday = { viewModel.setDate(LocalDate.now()) }
             )
 
+            // 1b. Slim Dismissible Effort Echo (7-day or 30-day Flashback)
+            AnimatedVisibility(visible = effortEcho != null && !echoDismissed) {
+                effortEcho?.let { (daysAgo, echoLog) ->
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Sparkle,
+                                contentDescription = null,
+                                tint = MascotOrange,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            val durLabel = echoLog.durationMinutes?.let { " (${it}m)" } ?: ""
+                            Text(
+                                text = "$daysAgo days ago: ${echoLog.detectedAction}$durLabel",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { echoDismissed = true },
+                                modifier = Modifier.size(22.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Dismiss flashback",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(10.dp))
 
-            // 2. Input Bar with Direct Voice Trigger (Matching Image 5 Left)
+            // 2. Input Bar with Direct Voice Trigger
             ModernInputBar(
                 textInput = textInput,
                 onTextChange = { textInput = it },
@@ -172,7 +239,77 @@ fun JournalScreen(
                 onMicClick = { triggerVoiceInput() }
             )
 
-            Spacer(Modifier.height(12.dp))
+            // 2a. Live Animated Voice Waveform while listening
+            AnimatedVisibility(visible = voiceState is VoiceState.Listening) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AnimatedVoiceWaveform(isActive = true)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Listening... speak naturally",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // 2b. Subtle Live Effort Action Strip: Start Focus Sprint / Breathing
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Log past work above, or start live:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.bounceClick { showFocusSheet = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Reminder,
+                            contentDescription = "Start Focus Sprint",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Start Focus",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             // 3. Journal Timeline Entries Grouped by Time of Day (Image 5 Left)
             when (val s = uiState) {
@@ -212,53 +349,69 @@ fun JournalScreen(
                             contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
                             if (morningLogs.isNotEmpty()) {
-                                item {
+                                item(key = "journal_header_morning") {
                                     SectionHeader(title = "MORNING", count = morningLogs.size)
                                 }
                                 items(morningLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
                                         log = log,
+                                        energyLevel = energyMap[log.id],
                                         onEdit = { editingLog = log },
-                                        onDelete = { viewModel.deleteLog(log) }
+                                        onDelete = {
+                                            viewModel.deleteLog(log)
+                                            settingsManager?.setLogEnergy(log.id, null)
+                                        }
                                     )
                                 }
                             }
 
                             if (afternoonLogs.isNotEmpty()) {
-                                item {
+                                item(key = "journal_header_afternoon") {
                                     SectionHeader(title = "AFTERNOON", count = afternoonLogs.size)
                                 }
                                 items(afternoonLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
                                         log = log,
+                                        energyLevel = energyMap[log.id],
                                         onEdit = { editingLog = log },
-                                        onDelete = { viewModel.deleteLog(log) }
+                                        onDelete = {
+                                            viewModel.deleteLog(log)
+                                            settingsManager?.setLogEnergy(log.id, null)
+                                        }
                                     )
                                 }
                             }
 
                             if (eveningLogs.isNotEmpty()) {
-                                item {
+                                item(key = "journal_header_evening") {
                                     SectionHeader(title = "EVENING", count = eveningLogs.size)
                                 }
                                 items(eveningLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
                                         log = log,
+                                        energyLevel = energyMap[log.id],
                                         onEdit = { editingLog = log },
-                                        onDelete = { viewModel.deleteLog(log) }
+                                        onDelete = {
+                                            viewModel.deleteLog(log)
+                                            settingsManager?.setLogEnergy(log.id, null)
+                                        }
                                     )
                                 }
                             }
 
                             if (otherLogs.isNotEmpty()) {
-                                item {
+                                item(key = "journal_header_other") {
                                     SectionHeader(title = "OTHER", count = otherLogs.size)
                                 }
                                 items(otherLogs, key = { it.id }) { log ->
                                     ModernJournalCard(
                                         log = log,
+                                        energyLevel = energyMap[log.id],
                                         onEdit = { editingLog = log },
-                                        onDelete = { viewModel.deleteLog(log) }
+                                        onDelete = {
+                                            viewModel.deleteLog(log)
+                                            settingsManager?.setLogEnergy(log.id, null)
+                                        }
                                     )
                                 }
                             }
@@ -269,14 +422,18 @@ fun JournalScreen(
         }
     }
 
-    // Confirmation Screen (Exact match with Image 4 Left)
+    // Confirmation Screen with optional Energy Pulse tagging
     pendingConfirmation?.let { (nlpResult, inputType) ->
         ConfirmationDialog(
             nlpResult = nlpResult,
             inputType = inputType,
             onDismiss = { viewModel.clearPendingConfirmation() },
-            onConfirm = { confirmedLog ->
-                viewModel.saveConfirmedLog(confirmedLog)
+            onConfirm = { confirmedLog, energyLevel ->
+                viewModel.saveConfirmedLog(confirmedLog) { insertedId ->
+                    if (energyLevel != null) {
+                        settingsManager?.setLogEnergy(insertedId, energyLevel)
+                    }
+                }
             },
             onReRecordVoice = {
                 viewModel.clearPendingConfirmation()
@@ -285,15 +442,25 @@ fun JournalScreen(
         )
     }
 
-    // Edit Log Dialog (Fixed TimeOfDaySelector - NO afternoon truncation!)
+    // Edit Log Dialog (preserves activityDate and updates optional Energy Pulse)
     editingLog?.let { log ->
         EditLogDialog(
             log = log,
+            initialEnergy = energyMap[log.id],
             onDismiss = { editingLog = null },
-            onConfirm = { updated ->
+            onConfirm = { updated, updatedEnergy ->
                 viewModel.updateLog(updated)
+                settingsManager?.setLogEnergy(updated.id, updatedEnergy)
                 editingLog = null
             }
+        )
+    }
+
+    if (showFocusSheet) {
+        FocusSprintSheet(
+            journalViewModel = viewModel,
+            settingsManager = settingsManager,
+            onDismiss = { showFocusSheet = false }
         )
     }
 }
@@ -315,74 +482,133 @@ private fun SectionHeader(title: String, count: Int) {
     }
 }
 
+/**
+ * Editorial 7-day mini calendar strip with subtle dots under dates that have logs,
+ * week navigation arrows, and Today jump. Strictly preserves [selectedDate].
+ */
 @Composable
-private fun ModernDateSwitcher(
+private fun SevenDayCalendarStrip(
     selectedDate: LocalDate,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
+    logDates: Set<LocalDate>,
+    onSelectDate: (LocalDate) -> Unit,
+    onPreviousWeek: () -> Unit,
+    onNextWeek: () -> Unit,
     onToday: () -> Unit
 ) {
+    val today = LocalDate.now()
+    val weekStart = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
+
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Previous Day",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Surface(
-                onClick = onToday,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                IconButton(onClick = onPreviousWeek, modifier = Modifier.size(30.dp)) {
                     Icon(
-                        imageVector = AppIcons.Calendar,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Previous Week",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    if (selectedDate == LocalDate.now()) {
-                        Text(
-                            text = "Today • ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onToday() }
+                ) {
                     Text(
-                        text = selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMMM d", Locale.US)),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)),
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (selectedDate != today) {
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "Today",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                IconButton(onClick = onNextWeek, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Next Week",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
 
-            IconButton(onClick = onNext, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Next Day",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+            Spacer(Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                for (i in 0 until 7) {
+                    val date = weekStart.plusDays(i.toLong())
+                    val isSelected = date == selectedDate
+                    val isToday = date == today
+                    val hasLogs = logDates.contains(date)
+
+                    Surface(
+                        onClick = { onSelectDate(date) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.onSurface
+                            isToday -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> Color.Transparent
+                        },
+                        border = if (isToday && !isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = dayLetters[i],
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = if (isSelected) MaterialTheme.colorScheme.surface.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${date.dayOfMonth}",
+                                style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
+                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = when {
+                                    !hasLogs -> Color.Transparent
+                                    isSelected -> MascotOrange
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(4.dp)
+                            ) {}
+                        }
+                    }
+                }
             }
         }
     }
@@ -472,6 +698,7 @@ private fun ModernInputBar(
 @Composable
 private fun ModernJournalCard(
     log: ActivityLogEntity,
+    energyLevel: EnergyLevel? = null,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -623,6 +850,37 @@ private fun ModernJournalCard(
                         }
                     }
 
+                    if (energyLevel != null) {
+                        val (eIcon, eColor) = when (energyLevel) {
+                            EnergyLevel.HIGH -> AppIcons.Bolt to ProgressHigh
+                            EnergyLevel.STEADY -> AppIcons.Done to AiIndigo
+                            EnergyLevel.LOW -> AppIcons.Evening to ProgressMid
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = eColor.copy(alpha = 0.12f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = eIcon,
+                                    contentDescription = null,
+                                    tint = eColor,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = energyLevel.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = eColor
+                                )
+                            }
+                        }
+                    }
+
                     if (log.inputType == InputType.VOICE) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -662,31 +920,24 @@ private fun ModernJournalEmptyState(
     onMicClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp)
+            .padding(vertical = 10.dp)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                modifier = Modifier.size(56.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.Journal,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
+            EffortMascot(
+                stageNumber = 1,
+                mood = MascotMood.IDLE,
+                size = 80.dp,
+                interactive = true,
+                showSpeechBubbleOnTap = false
+            )
 
             Spacer(Modifier.height(10.dp))
 
@@ -698,7 +949,7 @@ private fun ModernJournalEmptyState(
             )
 
             Text(
-                text = "Tap the microphone or type above to record your effort.",
+                text = "Tap the microphone or type above to capture your effort.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -707,7 +958,7 @@ private fun ModernJournalEmptyState(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Sample logs to test NLP parser:",
+                text = "Quick examples — tap to try:",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -723,16 +974,16 @@ private fun ModernJournalEmptyState(
 
             samples.forEach { (icon, sampleText) ->
                 Surface(
-                    onClick = { onSampleClick(sampleText) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 3.dp)
+                        .bounceClick { onSampleClick(sampleText) }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -745,7 +996,7 @@ private fun ModernJournalEmptyState(
                         Text(
                             text = sampleText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -757,18 +1008,20 @@ private fun ModernJournalEmptyState(
 }
 
 /**
- * Edit dialog with fixed TimeOfDaySelector preventing any truncation of "Afternoon".
+ * Edit dialog with fixed TimeOfDaySelector and optional Energy Pulse tagging.
  */
 @Composable
 private fun EditLogDialog(
     log: ActivityLogEntity,
+    initialEnergy: EnergyLevel? = null,
     onDismiss: () -> Unit,
-    onConfirm: (ActivityLogEntity) -> Unit
+    onConfirm: (ActivityLogEntity, EnergyLevel?) -> Unit
 ) {
     var action by remember { mutableStateOf(log.detectedAction) }
     var category by remember { mutableStateOf(log.category) }
     var durationText by remember { mutableStateOf(log.durationMinutes?.toString() ?: "") }
     var timeOfDay by remember { mutableStateOf(log.timeOfDay) }
+    var selectedEnergy by remember { mutableStateOf(initialEnergy) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -847,6 +1100,13 @@ private fun EditLogDialog(
                     selectedTimeOfDay = timeOfDay,
                     onSelect = { timeOfDay = it }
                 )
+
+                Text("Energy Pulse (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+
+                EnergyPulseSelector(
+                    selectedEnergy = selectedEnergy,
+                    onSelect = { selectedEnergy = it }
+                )
             }
         },
         confirmButton = {
@@ -859,7 +1119,8 @@ private fun EditLogDialog(
                             category = category,
                             durationMinutes = duration,
                             timeOfDay = timeOfDay
-                        )
+                        ),
+                        selectedEnergy
                     )
                 },
                 shape = RoundedCornerShape(10.dp)

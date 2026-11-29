@@ -1,7 +1,12 @@
 package com.nguyenbaolong.myapplication.feature.profile.presentation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,7 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,26 +29,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
-import com.nguyenbaolong.myapplication.ui.theme.*
+import com.nguyenbaolong.myapplication.ui.theme.ProgressLow
+import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
+import java.util.Locale
 
 /**
- * Modern Profile & Settings Screen matching Image 5:
- * "LOCAL STORAGE & SECURITY"
- * Features:
- * 1. Header: LOCAL STORAGE & SECURITY • Zero Cloud
- * 2. Top Privacy Banner: 100% On-Device Security • Zero Cloud Sync
- * 3. Storage Usage Grid: SQLite Database & On-device STT Model
- * 4. Actions: [ Export All Data (JSON / CSV) ] & [ Wipe All Data (2-Step Wipe) ]
- * 5. APP PREFERENCES:
- *    - Start of Day Hour (05:00 AM)
- *    - Display Theme: [ Light ] [ Dark ] [ System ]
- *    - Speech Recognition Language: English (US) - Offline Model v1.2
- * 6. OFFLINE REMINDERS (LOCAL NOTIFICATIONS):
- *    - Daily Task Reminder
- *    - Habit Check Reminder
+ * User-First Editorial Settings & Profile Screen:
+ * 1. Top: App Preferences (Start of Day Hour 00:00–23:00, Display Theme, Speech Language,
+ *    Reduce Animations toggle, Replay App Guide)
+ * 2. Middle: About & Privacy (clean expandable section) + Offline Reminders
+ * 3. Bottom: Storage & Data Management (SQLite DB, STT Model, Export JSON/CSV, 2-Step Wipe)
  */
 @Composable
 fun ProfileScreen(
@@ -55,7 +55,7 @@ fun ProfileScreen(
     var showStep1Dialog by remember { mutableStateOf(false) }
     var showStep2Dialog by remember { mutableStateOf(false) }
     var showStartHourDialog by remember { mutableStateOf(false) }
-    var showAboutPrivacyDialog by remember { mutableStateOf(false) }
+    var isAboutPrivacyExpanded by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -68,10 +68,10 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Clean Header: Settings & Storage
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -79,15 +79,15 @@ fun ProfileScreen(
             ) {
                 Column {
                     Text(
-                        text = "PREFERENCES & STORAGE",
+                        text = "SETTINGS & PREFERENCES",
                         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Settings & Profile",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Settings",
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -95,355 +95,113 @@ fun ProfileScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(36.dp)
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = AppIcons.Settings,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
             }
 
-            // 3. Storage Usage Tiles (Image 5)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Tile 1: SQLite Database
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "SQLite Database",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Icon(
-                                imageVector = AppIcons.Stats,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-
-                        val estKb = ((state.taskCount * 2) + (state.habitCount * 4) + (state.activityCount * 5) + 40)
-                        val dbMb = String.format("%.1f MB", estKb / 1024.0 + 1.2)
-
-                        Text(
-                            text = "$dbMb / 50 MB",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(Modifier.height(8.dp))
-
-                        LinearProgressIndicator(
-                            progress = { 0.05f },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    }
-                }
-
-                // Tile 2: On-Device STT Model
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "On-Device STT Model",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Icon(
-                                imageVector = AppIcons.Mic,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.height(6.dp))
-
-                        Text(
-                            text = "42.0 MB",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Text(
-                            text = "Offline Ready",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            // 4. Action Buttons (Image 5)
-            // Export Data
-            Button(
-                onClick = { viewModel.exportData(context, "json") },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = AppIcons.Download,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Export All Data (JSON / CSV)",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                    Text(">", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            }
-
-            // Wipe Data Button (2-Step Wipe)
-            Surface(
-                onClick = { showStep1Dialog = true },
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFEE2E2), // Soft Light Red
-                border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = AppIcons.WipeData,
-                            contentDescription = null,
-                            tint = Color(0xFFB91C1C),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Wipe All Data (2-Step Wipe)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFB91C1C)
-                            )
-                            Text(
-                                text = "Permanently erase SQLite DB and audio cache",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = Color(0xFF991B1B)
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = AppIcons.Warning,
-                        contentDescription = null,
-                        tint = Color(0xFFB91C1C),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            // 5. Section: APP PREFERENCES (Image 5)
-            Text(
-                text = "APP PREFERENCES",
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+            // ── 1. TOP SECTION: APP PREFERENCES ──────────────────────────────
+            SettingsSectionLabel("APP PREFERENCES")
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    // Item 1: Start of Day Hour
+                    // Start of Day Hour (00:00 - 23:00)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showStartHourDialog = true },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Reminder,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Start of Day Hour",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Rule for streak calculation & daily reset",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
+                        SettingsRowLeading(
+                            icon = AppIcons.Reminder,
+                            title = "Start of Day Hour",
+                            subtitle = "Boundary for streaks & daily reset",
+                            modifier = Modifier.weight(1f)
+                        )
                         Surface(
-                            onClick = { showStartHourDialog = true },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            val hourStr = DateUtils.formatHour(state.settings.startOfDayHour)
                             Text(
-                                text = "$hourStr ▾",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = DateUtils.formatHour24(state.settings.startOfDayHour),
+                                style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                         modifier = Modifier.padding(vertical = 14.dp)
                     )
 
-                    // Item 2: Display Theme (Appearance Mode)
+                    // Display Theme (Light / Dark / System)
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Theme,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Display Theme",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Device appearance mode",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        SettingsRowLeading(
+                            icon = AppIcons.Theme,
+                            title = "Display Theme",
+                            subtitle = "Warm Editorial Light or Dark mode"
+                        )
 
                         Spacer(Modifier.height(10.dp))
 
-                        // 3 Segmented Buttons: Light, Dark, System
-                        val themeOptions = listOf(
-                            Triple(AppThemeMode.LIGHT, AppIcons.Afternoon, "Light"),
-                            Triple(AppThemeMode.DARK, AppIcons.Evening, "Dark"),
-                            Triple(AppThemeMode.SYSTEM, AppIcons.SystemTheme, "System")
+                        val modes = listOf(
+                            Triple(AppThemeMode.LIGHT, "Light", AppIcons.Afternoon),
+                            Triple(AppThemeMode.DARK, "Dark", AppIcons.Evening),
+                            Triple(AppThemeMode.SYSTEM, "System", AppIcons.SystemTheme)
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            themeOptions.forEach { (mode, icon, label) ->
+                            modes.forEach { (mode, label, icon) ->
                                 val isSelected = state.settings.themeMode == mode
                                 Surface(
                                     onClick = { viewModel.setThemeMode(mode) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(38.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp),
+                                        modifier = Modifier.fillMaxSize(),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = null,
-                                            tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(14.dp)
                                         )
-                                        Spacer(Modifier.width(4.dp))
+                                        Spacer(Modifier.width(5.dp))
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -452,300 +210,369 @@ fun ProfileScreen(
                     }
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                         modifier = Modifier.padding(vertical = 14.dp)
                     )
 
-                    // Item 3: Speech Recognition Language
+                    // Speech Recognition Language
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Language,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Speech Recognition Language",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "English (US) - Offline Model v1.2",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-
-                        Text(">", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SettingsRowLeading(
+                            icon = AppIcons.Language,
+                            title = "Speech Language",
+                            subtitle = "English (US) • On-device recognizer",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                         modifier = Modifier.padding(vertical = 14.dp)
                     )
 
-                    // Item 4: Replay App Guide / Tutorial
+                    // Reduce Animations Accessibility Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsRowLeading(
+                            icon = AppIcons.Sparkle,
+                            title = "Reduce Animations",
+                            subtitle = "Use calmer fades instead of spring & confetti",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = state.settings.reduceMotion,
+                            onCheckedChange = { viewModel.setReduceMotion(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 14.dp)
+                    )
+
+                    // Replay App Guide / Tutorial
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onReplayOnboarding() },
+                            .bounceClick { onReplayOnboarding() },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Guide,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Replay App Guide / Tutorial",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Review features, dashboard & offline AI walkthrough",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
+                        SettingsRowLeading(
+                            icon = AppIcons.Guide,
+                            title = "Replay App Guide",
+                            subtitle = "Revisit dashboard, Quick Move & Focus walkthrough",
+                            modifier = Modifier.weight(1f)
+                        )
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = "Replay ➜",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "Replay",
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
                 }
             }
 
-            // 6. Section: OFFLINE REMINDERS (LOCAL NOTIFICATIONS) (Image 5)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "OFFLINE REMINDERS (LOCAL NOTIFICATIONS)",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "RTC Alarm",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
+            // ── 2. MIDDLE SECTION: ABOUT & PRIVACY (Expandable) + REMINDERS ──
+            SettingsSectionLabel("ABOUT & PRIVACY")
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    // Notification 1: Daily Task Reminder
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isAboutPrivacyExpanded = !isAboutPrivacyExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsRowLeading(
+                            icon = AppIcons.Privacy,
+                            title = "100% On-Device Privacy",
+                            subtitle = "Zero cloud sync, zero internet permission",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (isAboutPrivacyExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Expand Privacy Details",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = isAboutPrivacyExpanded,
+                        enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(top = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                            PrivacyDetailItem(
+                                icon = AppIcons.Privacy,
+                                title = "Local SQLite Sandbox",
+                                desc = "All tasks, habits, streaks, and effort logs stay inside Android's private app storage. No remote servers or accounts."
+                            )
+                            PrivacyDetailItem(
+                                icon = AppIcons.Mic,
+                                title = "Private Voice Processing",
+                                desc = "Prefers on-device speech recognition and never persists raw audio or logs personal transcripts to Logcat."
+                            )
+                            PrivacyDetailItem(
+                                icon = AppIcons.Block,
+                                title = "Zero Telemetry & No Internet Permission",
+                                desc = "Effort Logs does not declare INTERNET permission, contains zero analytics SDKs, and works offline in Airplane Mode."
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsSectionLabel("LOCAL REMINDERS")
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Reminder,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Daily Task Reminder",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (state.settings.taskReminderEnabled) "Enabled - 08:00 AM daily" else "Disabled",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
+                        SettingsRowLeading(
+                            icon = AppIcons.Notification,
+                            title = "Daily Task Reminder",
+                            subtitle = "On-device notification at 08:00 AM",
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = state.settings.taskReminderEnabled,
                             onCheckedChange = { viewModel.setReminderEnabled("task", it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary)
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
 
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
 
-                    // Notification 2: Habit Check Reminder
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = AppIcons.Habits,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Habit Check Reminder",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (state.settings.habitReminderEnabled) "Enabled - 12:30 PM & 08:00 PM" else "Disabled",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
+                        SettingsRowLeading(
+                            icon = AppIcons.Habits,
+                            title = "Habit Check Reminder",
+                            subtitle = "Gentle nudge at 12:30 PM & 08:00 PM",
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = state.settings.habitReminderEnabled,
                             onCheckedChange = { viewModel.setReminderEnabled("habit", it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary)
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }
             }
 
-            // 7. About & Privacy (On-Device Security) Card
+            // ── 3. BOTTOM SECTION: STORAGE & DATA MANAGEMENT ─────────────────
+            SettingsSectionLabel("STORAGE & DATA MANAGEMENT")
+
             Surface(
-                onClick = { showAboutPrivacyDialog = true },
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Compact Storage Info Row
                     Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val estKb = ((state.taskCount * 2) + (state.habitCount * 4) + (state.activityCount * 5) + 40)
+                        val dbMb = String.format(Locale.US, "%.1f MB", estKb / 1024.0 + 1.2)
+
                         Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(36.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = AppIcons.Privacy,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(20.dp)
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "SQLite Database",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "$dbMb / 50 MB",
+                                    style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "About & Privacy",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "100% On-Device Security & Privacy Policy",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "On-Device STT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Offline Ready",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
                         }
                     }
 
-                    Text("➔", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    // Subtle Export JSON / CSV Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .bounceClick { viewModel.exportData(context, "json") }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Download,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Export JSON",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .bounceClick { viewModel.exportData(context, "csv") }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Download,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Export CSV",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    // Subtle Secondary 2-Step Wipe Action
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ProgressLow.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, ProgressLow.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .bounceClick { showStep1Dialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.WipeData,
+                                contentDescription = null,
+                                tint = ProgressLow,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Wipe All Personal Data (2-Step)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ProgressLow
+                            )
+                        }
+                    }
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
         }
     }
 
@@ -807,7 +634,7 @@ fun ProfileScreen(
                         .heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items((0..23).toList()) { h ->
+                    items((0..23).toList(), key = { it }) { h ->
                         val isSelected = state.settings.startOfDayHour == h
                         Surface(
                             onClick = {
@@ -828,15 +655,16 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     text = DateUtils.formatHour(h),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.withTabularNumbers(),
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (isSelected) {
-                                    Text(
-                                        text = "✓",
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                    Icon(
+                                        imageVector = AppIcons.Done,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -850,59 +678,58 @@ fun ProfileScreen(
             }
         )
     }
+}
 
-    // Consolidated About & Privacy (On-Device Security) Dialog
-    if (showAboutPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutPrivacyDialog = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = AppIcons.Privacy,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("About & Privacy", fontWeight = FontWeight.Bold)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    PrivacyDetailItem(
-                        icon = AppIcons.Privacy,
-                        title = "100% On-Device SQLite Storage",
-                        desc = "All tasks, recurring habits, streaks, and effort journal entries are stored strictly in local SQLite tables on this device. Zero cloud synchronization."
-                    )
-                    PrivacyDetailItem(
-                        icon = AppIcons.Mic,
-                        title = "Private Voice Recognition",
-                        desc = "Speech recognition runs locally via the Android on-device engine. Voice recordings are processed in temporary memory and deleted immediately after intent extraction."
-                    )
-                    PrivacyDetailItem(
-                        icon = AppIcons.Block,
-                        title = "Zero Telemetry & Tracking",
-                        desc = "Effort Logs contains no telemetry, analytics SDKs, external trackers, or account requirements. The application operates completely offline in airplane mode."
-                    )
-                    PrivacyDetailItem(
-                        icon = AppIcons.Download,
-                        title = "Full Data Ownership & Portability",
-                        desc = "You can export all personal records to JSON or CSV anytime or permanently wipe all local database files with a 2-step confirmation."
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showAboutPrivacyDialog = false },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Got It")
-                }
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp)
+    )
+}
+
+@Composable
+private fun SettingsRowLeading(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp)
+                )
             }
-        )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -911,7 +738,7 @@ private fun PrivacyDetailItem(icon: ImageVector, title: String, desc: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
             modifier = Modifier.size(28.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -919,7 +746,7 @@ private fun PrivacyDetailItem(icon: ImageVector, title: String, desc: String) {
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -927,11 +754,11 @@ private fun PrivacyDetailItem(icon: ImageVector, title: String, desc: String) {
         Column {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = desc,
                 style = MaterialTheme.typography.bodySmall,

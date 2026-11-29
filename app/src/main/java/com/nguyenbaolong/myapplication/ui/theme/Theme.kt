@@ -8,7 +8,15 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+
+/**
+ * CompositionLocal propagating the user's "Reduce Motion" accessibility preference
+ * so all custom motion primitives and mascot animations degrade gracefully.
+ */
+val LocalReduceMotion = staticCompositionLocalOf { false }
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
@@ -57,7 +65,8 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun EffortLogsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false, // Set false to ensure our curated aesthetic palette displays
+    reduceMotion: Boolean = false,
+    dynamicColor: Boolean = false, // Disabled so the curated Editorial Minimalist palette applies consistently
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -69,9 +78,11 @@ fun EffortLogsTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

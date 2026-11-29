@@ -20,6 +20,9 @@ interface HabitDao {
     @Query("SELECT * FROM habit_completions WHERE habitId = :habitId ORDER BY completedDate DESC")
     fun getCompletionsForHabit(habitId: Long): Flow<List<HabitCompletionEntity>>
 
+    @Query("SELECT * FROM habit_completions ORDER BY completedDate DESC")
+    fun getAllCompletions(): Flow<List<HabitCompletionEntity>>
+
     @Query("SELECT * FROM habit_completions WHERE habitId = :habitId AND completedDate = :epochDay LIMIT 1")
     suspend fun getCompletion(habitId: Long, epochDay: Long): HabitCompletionEntity?
 

@@ -9,6 +9,8 @@ class TaskRepository(private val dao: TaskDao) {
     fun getTasksForDate(date: LocalDate): Flow<List<TaskEntity>> =
         dao.getTasksByDate(date.toEpochDay())
 
+    fun getAllTasks(): Flow<List<TaskEntity>> = dao.getAllTasks()
+
     suspend fun addTask(task: TaskEntity) = dao.insert(task)
     suspend fun updateTask(task: TaskEntity) = dao.update(task)
     suspend fun deleteTask(task: TaskEntity) = dao.delete(task)

@@ -1,14 +1,32 @@
 package com.nguyenbaolong.myapplication.navigation
 
-import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -19,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nguyenbaolong.myapplication.core.di.AppContainer
+import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModelFactory
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalScreen
@@ -35,13 +54,14 @@ import com.nguyenbaolong.myapplication.feature.stats.presentation.StatsViewModel
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModelFactory
 import com.nguyenbaolong.myapplication.feature.today.presentation.TodayScreen
+import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     data object Today : Screen("today", "Today", Icons.Default.Home)
-    data object Planner : Screen("planner", "Planner", Icons.Default.DateRange)
-    data object Journal : Screen("journal", "Journal", Icons.Default.Edit)
-    data object Progress : Screen("progress", "Progress", Icons.Default.Star)
-    data object Profile : Screen("profile", "Settings", Icons.Default.Settings)
+    data object Planner : Screen("planner", "Planner", AppIcons.Schedule)
+    data object Journal : Screen("journal", "Journal", AppIcons.Journal)
+    data object Progress : Screen("progress", "Stats", AppIcons.Trend)
+    data object Profile : Screen("profile", "Settings", AppIcons.Settings)
 }
 
 val bottomNavItems = listOf(
@@ -60,15 +80,26 @@ fun AppNavigation(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val reduceMotion = LocalReduceMotion.current
 
     val taskViewModel: TaskViewModel = viewModel(factory = TaskViewModelFactory(container.taskRepository))
     val habitViewModel: HabitViewModel = viewModel(factory = HabitViewModelFactory(container.habitRepository))
     val journalViewModel: JournalViewModel = viewModel(factory = JournalViewModelFactory(container.journalRepository))
     val statsViewModel: StatsViewModel = viewModel(
-        factory = StatsViewModelFactory(container.taskRepository, container.habitRepository, container.journalRepository)
+        factory = StatsViewModelFactory(
+            container.taskRepository,
+            container.habitRepository,
+            container.journalRepository,
+            container.settingsManager
+        )
     )
     val profileViewModel: ProfileViewModel = viewModel(
-        factory = ProfileViewModelFactory(container.taskRepository, container.habitRepository, container.journalRepository, container.settingsManager)
+        factory = ProfileViewModelFactory(
+            container.taskRepository,
+            container.habitRepository,
+            container.journalRepository,
+            container.settingsManager
+        )
     )
 
     val appSettings by container.settingsManager.settings.collectAsStateWithLifecycle()
@@ -85,46 +116,47 @@ fun AppNavigation(
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp
-                ) {
-                    bottomNavItems.forEach { screen ->
-                        val isSelected = currentRoute == screen.route
-                        NavigationBarItem(
-                            icon = { Icon(screen.icon, contentDescription = screen.label) },
-                            label = {
-                                Text(
-                                    screen.label,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            selected = isSelected,
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                FloatingBottomNavDock(
+                    items = bottomNavItems,
+                    currentRoute = currentRoute,
+                    onSelect = { screen ->
+                        navController.navigate(screen.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
                             }
-                        )
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
+                )
             }
         ) { innerPadding ->
             NavHost(
                 navController = navController,
                 startDestination = if (startWithVoice) Screen.Journal.route else Screen.Today.route,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = {
+                    if (reduceMotion) {
+                        fadeIn(tween(140))
+                    } else {
+                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 20 }
+                    }
+                },
+                exitTransition = {
+                    fadeOut(tween(if (reduceMotion) 120 else 160))
+                },
+                popEnterTransition = {
+                    if (reduceMotion) {
+                        fadeIn(tween(140))
+                    } else {
+                        fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 20 }
+                    }
+                },
+                popExitTransition = {
+                    fadeOut(tween(if (reduceMotion) 120 else 160))
+                }
             ) {
                 composable(Screen.Today.route) {
                     TodayScreen(
@@ -169,6 +201,8 @@ fun AppNavigation(
                     PlannerScreen(
                         taskViewModel = taskViewModel,
                         habitViewModel = habitViewModel,
+                        journalViewModel = journalViewModel,
+                        settingsManager = container.settingsManager,
                         initialTab = tab
                     )
                 }
@@ -176,11 +210,16 @@ fun AppNavigation(
                     PlannerScreen(
                         taskViewModel = taskViewModel,
                         habitViewModel = habitViewModel,
+                        journalViewModel = journalViewModel,
+                        settingsManager = container.settingsManager,
                         initialTab = 0
                     )
                 }
                 composable(Screen.Journal.route) {
-                    JournalScreen(viewModel = journalViewModel)
+                    JournalScreen(
+                        viewModel = journalViewModel,
+                        settingsManager = container.settingsManager
+                    )
                 }
                 composable(Screen.Progress.route) {
                     StatsScreen(viewModel = statsViewModel)
@@ -190,6 +229,95 @@ fun AppNavigation(
                         viewModel = profileViewModel,
                         onReplayOnboarding = { forceShowOnboarding = true }
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Modern Floating Soft-Elevated Dock with animated active pill,
+ * crisp AppIcons, haptic feedback, and strict single-line labels.
+ */
+@Composable
+private fun FloatingBottomNavDock(
+    items: List<Screen>,
+    currentRoute: String?,
+    onSelect: (Screen) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { screen ->
+                    val isSelected = currentRoute == screen.route ||
+                        (screen == Screen.Planner && currentRoute?.startsWith("planner") == true)
+
+                    val pillColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navPillColor"
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navContentColor"
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(pillColor)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (!isSelected) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(screen)
+                                }
+                            }
+                            .padding(vertical = 7.dp, horizontal = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = screen.icon,
+                            contentDescription = screen.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = screen.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

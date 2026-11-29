@@ -1,33 +1,74 @@
 package com.nguyenbaolong.myapplication.feature.onboarding.presentation
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.EffortMascot
+import com.nguyenbaolong.myapplication.core.ui.MascotMood
+import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
+import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
+import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
+import com.nguyenbaolong.myapplication.ui.theme.QuickMoveCoral
+import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 
 data class OnboardingStep(
     val stepIndex: Int,
-    val icon: ImageVector,
+    val mascotMood: MascotMood,
+    val mascotStage: Int,
+    val badgeIcon: ImageVector,
     val badge: String,
     val title: String,
     val description: String,
@@ -38,39 +79,63 @@ data class OnboardingStep(
 val onboardingSteps = listOf(
     OnboardingStep(
         stepIndex = 0,
-        icon = AppIcons.Bolt,
-        badge = "Overview & Focus",
-        title = "Your Daily Focus Command Center",
-        description = "Effort Logs keeps your day crystal clear with progressive disclosure. See your daily focus ring, upcoming priority tasks, and habit streaks at a single glance without visual noise.",
-        highlightPills = listOf("Bento Dashboard Overview", "1-Tap Quick Action Logging", "Live Companion Progression"),
-        accentColor = Color(0xFF4F46E5)
+        mascotMood = MascotMood.IDLE,
+        mascotStage = 1,
+        badgeIcon = AppIcons.Bolt,
+        badge = "Today Dashboard & Mascot",
+        title = "One Calm Ring for Your Whole Day",
+        description = "See your daily tasks and core habits combined into a single semantic progress ring alongside Effy, your living effort companion. No clutter, no noise.",
+        highlightPills = listOf(
+            "Single Overall Progress Ring (Red / Amber / Green)",
+            "Living Companion Effy — Tap to Cheer & Level Up",
+            "Anti-Guilt Evening Rescue Mode on Tough Days"
+        ),
+        accentColor = MascotOrange
     ),
     OnboardingStep(
         stepIndex = 1,
-        icon = AppIcons.Schedule,
-        badge = "Two Distinct Systems",
-        title = "Daily Schedule vs. Core Habits",
-        description = "Never confuse one-off chores with recurring routines again. Daily Schedule organizes tasks by morning, afternoon, and evening. Core Habits tracks recurring routines with smart rest-day streaks.",
-        highlightPills = listOf("Time-of-Day Schedule Periods", "Rest-Day Streak Protection", "Flexible Weekday Routines"),
-        accentColor = Color(0xFF0284C7)
+        mascotMood = MascotMood.HAPPY,
+        mascotStage = 2,
+        badgeIcon = AppIcons.Sparkle,
+        badge = "Planner & AI Smart Plan",
+        title = "Daily Schedule Meets Core Habits",
+        description = "Separate one-off schedule tasks from recurring habits with rest-day protection. Build structured routines in seconds using the 100% offline AI Planner.",
+        highlightPills = listOf(
+            "Morning, Afternoon & Evening Schedule Grouping",
+            "Offline Interactive AI Routine Proposals",
+            "Streak Shields Earned Purely Through Real Effort"
+        ),
+        accentColor = AiIndigo
     ),
     OnboardingStep(
         stepIndex = 2,
-        icon = AppIcons.Mic,
-        badge = "100% On-Device Privacy",
-        title = "Offline Personal Voice Journal",
-        description = "Record what you accomplished, how long it took, and how you felt. On-device offline NLP extracts activities instantly with zero cloud latency and guaranteed offline privacy.",
-        highlightPills = listOf("Zero Cloud Transmission", "Offline Speech-to-Text Recognition", "Rule-based Activity NLP Parsing"),
-        accentColor = Color(0xFF10B981)
+        mascotMood = MascotMood.WORKOUT,
+        mascotStage = 3,
+        badgeIcon = AppIcons.Fitness,
+        badge = "Quick Move & Focus Sprint",
+        title = "Break Inertia in 60 Seconds",
+        description = "Stuck at your desk? Spin a random zero-equipment Quick Move, lock into a distraction-free Focus Sprint, or reset your mind with 4-4-4-4 Box Breathing.",
+        highlightPills = listOf(
+            "24 Zero-Equipment Quick Move Micro-Exercises",
+            "10–45m Focus Sprint Countdown with Live Ring",
+            "1-Minute Guided 4-4-4-4 Box Breathing Pacer"
+        ),
+        accentColor = QuickMoveCoral
     ),
     OnboardingStep(
         stepIndex = 3,
-        icon = AppIcons.Sparkle,
-        badge = "Gamified Growth",
-        title = "AI Assistant & Goal Companion",
-        description = "Set your long-term North Star goal. Let the interactive AI assistant suggest actionable schedules and habits. Watch your Effort Sprout evolve into a legendary Cosmic Guardian as you earn XP!",
-        highlightPills = listOf("Interactive AI Proposals", "4 Companion Growth Stages", "Exportable Performance Share Cards"),
-        accentColor = Color(0xFF8B5CF6)
+        mascotMood = MascotMood.CHEERING,
+        mascotStage = 4,
+        badgeIcon = AppIcons.Receipt,
+        badge = "Effort Journal & Daily Receipt",
+        title = "100% On-Device Journal & Insights",
+        description = "Log efforts by voice or text with zero cloud tracking. Tag your Energy Pulse, revisit Effort Echo flashbacks, and share crisp Daily Effort Receipts.",
+        highlightPills = listOf(
+            "On-Device Voice Waveform & Offline NLP Parser",
+            "Energy Pulse Tags & 7/30-Day Effort Echo",
+            "Personal Insights & Exportable Daily Effort Receipt"
+        ),
+        accentColor = ProgressHigh
     )
 )
 
@@ -85,39 +150,42 @@ fun OnboardingScreen(
     var currentStepIndex by remember { mutableIntStateOf(0) }
     val step = onboardingSteps[currentStepIndex]
     val isLastStep = currentStepIndex == onboardingSteps.size - 1
+    val reduceMotion = LocalReduceMotion.current
 
     Scaffold(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Step indicator badge
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
                         text = "Step ${currentStepIndex + 1} of ${onboardingSteps.size}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.withTabularNumbers(),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
 
-                // Clear Skip Button
+                // Clear Skip button visible on every step
                 TextButton(
                     onClick = onFinish,
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
                         text = "Skip",
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -129,10 +197,11 @@ fun OnboardingScreen(
                 color = MaterialTheme.colorScheme.background,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Pager Indicators (Expanding pill for current step)
+                    // Expanding Pager Indicators
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -140,14 +209,20 @@ fun OnboardingScreen(
                     ) {
                         onboardingSteps.forEachIndexed { index, item ->
                             val isSelected = index == currentStepIndex
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (isSelected) 28.dp else 8.dp,
+                                animationSpec = tween(if (reduceMotion) 0 else 220),
+                                label = "onboardingDotWidth"
+                            )
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 4.dp)
                                     .height(8.dp)
-                                    .width(if (isSelected) 28.dp else 8.dp)
+                                    .width(dotWidth)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSelected) item.accentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                        if (isSelected) item.accentColor
+                                        else MaterialTheme.colorScheme.outline
                                     )
                             )
                         }
@@ -162,13 +237,17 @@ fun OnboardingScreen(
                             OutlinedButton(
                                 onClick = { currentStepIndex-- },
                                 shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp)
                             ) {
                                 Text(
                                     text = "Back",
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -183,18 +262,31 @@ fun OnboardingScreen(
                             },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = step.accentColor
+                                containerColor = step.accentColor,
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .weight(if (currentStepIndex > 0) 1.5f else 1f)
                                 .height(50.dp)
                         ) {
-                            Text(
-                                text = if (isLastStep) "Get Started ➜" else "Next ➜",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = if (isLastStep) "Get Started" else "Next",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -204,12 +296,14 @@ fun OnboardingScreen(
         AnimatedContent(
             targetState = step,
             transitionSpec = {
-                if (targetState.stepIndex > initialState.stepIndex) {
-                    (slideInHorizontally { width -> width } + fadeIn(tween(300)))
-                        .togetherWith(slideOutHorizontally { width -> -width } + fadeOut(tween(300)))
+                if (reduceMotion) {
+                    fadeIn(tween(140)).togetherWith(fadeOut(tween(120)))
+                } else if (targetState.stepIndex > initialState.stepIndex) {
+                    (slideInHorizontally(tween(260)) { width -> width / 3 } + fadeIn(tween(260)))
+                        .togetherWith(slideOutHorizontally(tween(220)) { width -> -width / 3 } + fadeOut(tween(220)))
                 } else {
-                    (slideInHorizontally { width -> -width } + fadeIn(tween(300)))
-                        .togetherWith(slideOutHorizontally { width -> width } + fadeOut(tween(300)))
+                    (slideInHorizontally(tween(260)) { width -> -width / 3 } + fadeIn(tween(260)))
+                        .togetherWith(slideOutHorizontally(tween(220)) { width -> width / 3 } + fadeOut(tween(220)))
                 }
             },
             label = "onboardingSlide",
@@ -225,48 +319,57 @@ fun OnboardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Large Hero Icon Box
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    currentItem.accentColor.copy(alpha = 0.25f),
-                                    currentItem.accentColor.copy(alpha = 0.05f)
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
+                // Editorial Framed Living Mascot Hero
+                Surface(
+                    shape = CircleShape,
+                    color = currentItem.accentColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, currentItem.accentColor.copy(alpha = 0.28f)),
+                    modifier = Modifier.size(136.dp)
                 ) {
-                    Icon(
-                        imageVector = currentItem.icon,
-                        contentDescription = null,
-                        tint = currentItem.accentColor,
-                        modifier = Modifier.size(54.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        EffortMascot(
+                            mood = currentItem.mascotMood,
+                            stageNumber = currentItem.mascotStage,
+                            size = 112.dp,
+                            interactive = true,
+                            showSpeechBubbleOnTap = false
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
 
-                // Badge
+                // Crisp Category Badge
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = currentItem.accentColor.copy(alpha = 0.15f)
+                    shape = RoundedCornerShape(999.dp),
+                    color = currentItem.accentColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, currentItem.accentColor.copy(alpha = 0.25f))
                 ) {
-                    Text(
-                        text = currentItem.badge,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = currentItem.accentColor,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = currentItem.badgeIcon,
+                            contentDescription = null,
+                            tint = currentItem.accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = currentItem.badge,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = currentItem.accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Title
+                // Editorial Title
                 Text(
                     text = currentItem.title,
                     style = MaterialTheme.typography.headlineSmall,
@@ -275,21 +378,21 @@ fun OnboardingScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // Description
+                // Concise Description
                 Text(
                     text = currentItem.description,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
 
-                // Feature Highlights Pills
+                // Hairline-Bordered Feature Highlight Cards
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -298,34 +401,44 @@ fun OnboardingScreen(
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, currentItem.accentColor.copy(alpha = 0.25f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = currentItem.accentColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = currentItem.accentColor.copy(alpha = 0.14f),
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = currentItem.accentColor,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = pill,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
     }

@@ -34,7 +34,10 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
 
-            EffortLogsTheme(darkTheme = isDark) {
+            EffortLogsTheme(
+                darkTheme = isDark,
+                reduceMotion = settings.reduceMotion
+            ) {
                 AppNavigation(
                     container = container,
                     startWithVoice = startWithVoice

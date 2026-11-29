@@ -21,8 +21,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.EffortMascot
+import com.nguyenbaolong.myapplication.core.ui.MascotMood
+import com.nguyenbaolong.myapplication.core.ui.ShimmerProgressBar
+import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.core.utils.TimeOfDay
 import com.nguyenbaolong.myapplication.feature.task.data.local.TaskEntity
+import com.nguyenbaolong.myapplication.ui.theme.progressColorFor
+import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 
 @Composable
 fun TaskScreen(
@@ -30,8 +36,10 @@ fun TaskScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
+
+    val hasTasks = (state as? TaskUiState.Success)?.tasks?.isNotEmpty() == true
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -50,16 +58,15 @@ fun TaskScreen(
                 is TaskUiState.Success -> {
                     val tasks = s.tasks
 
-                    // Modern Progress Card
                     ModernProgressCard(tasks = tasks)
                     Spacer(modifier = Modifier.height(14.dp))
 
                     if (tasks.isEmpty()) {
-                        ModernEmptyState(onAddTask = { showAddDialog = true })
+                        ModernEmptyState(onAddTask = { showAddSheet = true })
                     } else {
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(bottom = 80.dp)
+                            contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
                             val grouped = tasks.groupBy { it.timeOfDay }
                             val periods = listOf(
@@ -71,7 +78,7 @@ fun TaskScreen(
                             periods.forEach { (tod, label, icon) ->
                                 val group = grouped[tod]
                                 if (!group.isNullOrEmpty()) {
-                                    item {
+                                    item(key = "header_${tod.name}") {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -102,10 +109,9 @@ fun TaskScreen(
                                 }
                             }
 
-                            // Unscheduled / Other tasks
                             val unscheduled = grouped[null]
                             if (!unscheduled.isNullOrEmpty()) {
-                                item {
+                                item(key = "header_anytime") {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -140,26 +146,28 @@ fun TaskScreen(
             }
         }
 
-        // Floating Action Button
-        FloatingActionButton(
-            onClick = { showAddDialog = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
-            shape = CircleShape
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Add Task")
+        // Hide FAB when empty-state card already provides "+ Add First Task"
+        if (hasTasks) {
+            FloatingActionButton(
+                onClick = { showAddSheet = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+                shape = CircleShape
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add Task")
+            }
         }
     }
 
-    if (showAddDialog) {
-        AddTaskDialog(
-            onDismiss = { showAddDialog = false },
+    if (showAddSheet) {
+        AddTaskBottomSheet(
+            onDismiss = { showAddSheet = false },
             onConfirm = { title, timeOfDay ->
                 viewModel.addTask(title, timeOfDay)
-                showAddDialog = false
+                showAddSheet = false
             }
         )
     }
@@ -182,11 +190,12 @@ private fun ModernProgressCard(tasks: List<TaskEntity>) {
     val completed = tasks.count { it.isCompleted }
     val progress = if (total > 0) completed.toFloat() / total else 0f
     val percentage = (progress * 100).toInt()
+    val accentColor = if (total == 0) MaterialTheme.colorScheme.primary else progressColorFor(percentage)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -200,24 +209,24 @@ private fun ModernProgressCard(tasks: List<TaskEntity>) {
                         text = "Daily Checklist",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (total == 0) "No tasks yet today" else "$completed of $total completed",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    color = accentColor.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = "$percentage%",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                         fontWeight = FontWeight.Bold,
+                        color = accentColor,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -225,13 +234,11 @@ private fun ModernProgressCard(tasks: List<TaskEntity>) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            ShimmerProgressBar(
+                progress = progress,
+                color = accentColor,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                height = 7.dp
             )
         }
     }
@@ -249,20 +256,25 @@ private fun ModernTaskCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (task.isCompleted)
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
         else
             MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
-            if (task.isCompleted) Color.Transparent else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            if (task.isCompleted)
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            else
+                MaterialTheme.colorScheme.outline
         ),
-        shadowElevation = if (task.isCompleted) 0.dp else 1.dp,
-        modifier = Modifier.fillMaxWidth()
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bounceClick { onToggle() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedCompletionCheck(
@@ -281,29 +293,51 @@ private fun ModernTaskCard(
                 fontWeight = if (task.isCompleted) FontWeight.Normal else FontWeight.Medium,
                 textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                 color = if (task.isCompleted)
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 else
-                    MaterialTheme.colorScheme.onSurface
+                    MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             Box {
-                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(32.dp)
+                ) {
                     Icon(
                         Icons.Default.MoreVert,
-                        contentDescription = "Options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentDescription = "Task Options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
                     DropdownMenuItem(
                         text = { Text("Edit") },
-                        onClick = { showMenu = false; onEdit() },
-                        leadingIcon = { Icon(Icons.Default.Edit, null) }
+                        onClick = {
+                            showMenu = false
+                            onEdit()
+                        },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete") },
-                        onClick = { showMenu = false; onDelete() },
-                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     )
                 }
             }
@@ -313,47 +347,66 @@ private fun ModernTaskCard(
 
 @Composable
 private fun ModernEmptyState(onAddTask: () -> Unit) {
-    Box(
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 40.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 8.dp)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                modifier = Modifier.size(72.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.Sparkle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            EffortMascot(
+                stageNumber = 1,
+                mood = MascotMood.IDLE,
+                size = 84.dp,
+                interactive = true,
+                showSpeechBubbleOnTap = false
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                "No tasks for today",
+                text = "Your schedule is clear",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Tap + below to plan your day with clarity",
+                text = "Plan a few focused tasks by morning, afternoon, or evening.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(
-                onClick = onAddTask,
-                shape = RoundedCornerShape(12.dp)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .height(44.dp)
+                    .bounceClick { onAddTask() }
             ) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Add First Task")
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Add First Task",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.surface
+                    )
+                }
             }
         }
     }
@@ -387,7 +440,7 @@ fun TimeOfDaySelector(
                 border = if (isSelected)
                     BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
                 else
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
@@ -427,59 +480,147 @@ fun TimeOfDaySelector(
     }
 }
 
+/**
+ * Smooth Editorial ModalBottomSheet replacing the rigid New Task AlertDialog,
+ * featuring clean Time-of-Day chips and optional Quick Duration chips.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTaskDialog(
+private fun AddTaskBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (String, TimeOfDay?) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf("") }
     var selectedTimeOfDay by remember { mutableStateOf<TimeOfDay?>(null) }
+    var selectedDurationMinutes by remember { mutableStateOf<Int?>(null) }
     var titleError by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("New Task", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it; titleError = false },
-                    label = { Text("Task title") },
-                    placeholder = { Text("e.g., Read chapter 3") },
-                    isError = titleError,
-                    supportingText = { if (titleError) Text("Title cannot be empty") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    "Time of day (optional)",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    text = "New Task",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close")
+                }
+            }
 
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it; titleError = false },
+                label = { Text("What needs to get done?") },
+                placeholder = { Text("e.g., Read chapter 3") },
+                isError = titleError,
+                supportingText = { if (titleError) Text("Title cannot be empty") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Time of day (optional)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 TimeOfDaySelector(
                     selectedTimeOfDay = selectedTimeOfDay,
                     onSelect = { selectedTimeOfDay = it }
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isBlank()) { titleError = true; return@Button }
-                    onConfirm(title.trim(), selectedTimeOfDay)
-                },
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("Add Task")
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Quick duration estimate (optional)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val durations = listOf(15, 30, 45, 60)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    durations.forEach { mins ->
+                        val isSelected = selectedDurationMinutes == mins
+                        Surface(
+                            onClick = { selectedDurationMinutes = if (isSelected) null else mins },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${mins}m",
+                                    style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+
+            Spacer(Modifier.height(4.dp))
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .bounceClick {
+                        val cleaned = title.trim()
+                        if (cleaned.isBlank()) {
+                            titleError = true
+                            return@bounceClick
+                        }
+                        val finalTitle = selectedDurationMinutes?.let { "$cleaned (${it}m)" } ?: cleaned
+                        onConfirm(finalTitle, selectedTimeOfDay)
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Add to Schedule",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.surface
+                    )
+                }
+            }
         }
-    )
+    }
 }
 
 @Composable

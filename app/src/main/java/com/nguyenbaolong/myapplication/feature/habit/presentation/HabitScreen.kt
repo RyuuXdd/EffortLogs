@@ -23,7 +23,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.EffortMascot
+import com.nguyenbaolong.myapplication.core.ui.MascotMood
+import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.feature.habit.data.local.HabitEntity
+import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.ui.theme.*
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -40,11 +44,19 @@ import java.time.temporal.TemporalAdjusters
 @Composable
 fun HabitScreen(
     viewModel: HabitViewModel,
+    settingsManager: SettingsManager? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(null) })
+    val streakShields = appSettings?.streakShields ?: 1
+
     var showAddDialog by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<HabitUiItem?>(null) }
+    var showShieldTooltip by remember { mutableStateOf(false) }
+
+    val hasHabits = (state as? HabitUiState.Success)?.habits?.isNotEmpty() == true
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -69,7 +81,7 @@ fun HabitScreen(
                         contentPadding = PaddingValues(bottom = 96.dp)
                     ) {
                         // 1. "This week" 7-Day Completion Tracker (Image 5 Right)
-                        item {
+                        item(key = "habit_this_week") {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -122,12 +134,21 @@ fun HabitScreen(
                                                     modifier = Modifier.size(32.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Text(
-                                                            text = if (isCompletedAnyHabit) "✓" else "-",
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontSize = 12.sp,
-                                                            color = if (isCompletedAnyHabit) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
+                                                        if (isCompletedAnyHabit) {
+                                                            Icon(
+                                                                imageVector = AppIcons.Done,
+                                                                contentDescription = "Completed",
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        } else {
+                                                            Text(
+                                                                text = "-",
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 12.sp,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -137,12 +158,13 @@ fun HabitScreen(
                             }
                         }
 
-                        // 2. Active Habits Section Header (Image 5 Right)
-                        item {
+                        // 2. Active Habits Section Header + Streak Shield Pill
+                        item(key = "habit_section_header") {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 8.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -151,12 +173,38 @@ fun HabitScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.bounceClick { showShieldTooltip = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Shield,
+                                            contentDescription = "Streak Shields",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "$streakShields ${if (streakShields == 1) "Shield" else "Shields"}",
+                                            style = MaterialTheme.typography.labelSmall.withTabularNumbers(),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         // 3. Habit Cards
                         if (s.habits.isEmpty()) {
-                            item {
+                            item(key = "habit_empty_state") {
                                 ModernHabitEmptyState(onAddHabit = { showAddDialog = true })
                             }
                         } else {
@@ -174,18 +222,45 @@ fun HabitScreen(
             }
         }
 
-        // Floating Action Button (Glowing violet plus button matching Image 5 Right)
-        FloatingActionButton(
-            onClick = { showAddDialog = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 20.dp, end = 20.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
-            shape = CircleShape
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Add Habit", modifier = Modifier.size(26.dp))
+        // Hide bottom-right FAB when empty-state card (+ Create First Habit) is visible
+        if (hasHabits) {
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 20.dp, end = 20.dp),
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+                shape = CircleShape
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add Habit", modifier = Modifier.size(26.dp))
+            }
         }
+    }
+
+    if (showShieldTooltip) {
+        AlertDialog(
+            onDismissRequest = { showShieldTooltip = false },
+            icon = {
+                Icon(
+                    imageVector = AppIcons.Shield,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            },
+            title = { Text("Streak Shields ($streakShields/${SettingsManager.MAX_STREAK_SHIELDS})", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Streak Shields are earned purely through real effort — you earn +1 Shield every ${SettingsManager.XP_PER_STREAK_SHIELD} XP (up to ${SettingsManager.MAX_STREAK_SHIELDS}). Shields protect your habit streaks on genuine sick or travel days.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(onClick = { showShieldTooltip = false }) { Text("Got it") }
+            }
+        )
     }
 
     if (showAddDialog) {
@@ -447,53 +522,65 @@ private fun ModernHabitCard(
 @Composable
 private fun ModernHabitEmptyState(onAddHabit: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp)
+            .padding(vertical = 10.dp)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                modifier = Modifier.size(56.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.Streak,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
+            EffortMascot(
+                stageNumber = 1,
+                mood = MascotMood.HAPPY,
+                size = 84.dp,
+                interactive = true,
+                showSpeechBubbleOnTap = false
+            )
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "Build Daily Routines",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "Add micro-habits and trigger cues to build long-lasting consistency.",
+                text = "Add recurring habits with flexible weekday schedules that respect rest days.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 4.dp)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onAddHabit,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(16.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .height(44.dp)
+                    .bounceClick { onAddHabit() }
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Create First Habit", fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Create First Habit",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.surface
+                    )
+                }
             }
         }
     }

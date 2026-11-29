@@ -67,6 +67,10 @@ class ProfileViewModel(
         settingsManager.setReminderEnabled(type, enabled)
     }
 
+    fun setReduceMotion(enabled: Boolean) {
+        settingsManager.setReduceMotion(enabled)
+    }
+
     fun wipeData(onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
             taskRepository.deleteAllTasks()
