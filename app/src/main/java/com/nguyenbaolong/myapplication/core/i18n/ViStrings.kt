@@ -193,5 +193,50 @@ val ViStrings = AppStrings(
         "Hoàn thành mục tiêu nhận Xu để mở khóa mũ, kính, phụ kiện và phông nền.",
         "Quay bài tập 60 giây tại chỗ, phiên tập trung sâu hoặc thở hộp thư giãn.",
         "Ghi âm giọng nói tiếng Việt ngoại tuyến và xuất Hóa đơn Nỗ lực cuối ngày."
-    )
+    ),
+
+    // AI Assistant & Coach
+    aiCoachTitle = "Trợ lý AI",
+    aiCoachEmptyTitle = "Trò chuyện cùng Effy AI",
+    aiCoachEmptySubtitle = "Hỏi gợi ý lập kế hoạch, vượt trì hoãn hoặc duy trì thói quen hôm nay.",
+    aiCoachInputHint = "Nhắn cho Trợ lý AI...",
+    aiCoachQuickPrompts = listOf(
+        "Lập kế hoạch 30 phút tập trung ngay bây giờ",
+        "Gợi ý 1 thói quen buổi sáng nhẹ nhàng",
+        "Làm sao quay lại nhịp độ sau ngày lỡ việc?"
+    ),
+    aiShareTodayContext = "Chia sẻ việc & thói quen hôm nay",
+    aiClearChat = "Xóa chat",
+    aiSend = "Gửi",
+    aiStop = "Dừng",
+    aiServerOnline = "Trực tuyến",
+    aiServerOffline = "Ngoại tuyến",
+    aiServerDisabled = "Đã tắt AI",
+    aiChecking = "Đang kết nối...",
+    aiSourceServer = "Gợi ý AI",
+    aiSourceOffline = "Gợi ý ngoại tuyến",
+    aiGenerating = "Đang tạo...",
+    aiGenerate = "Tạo kế hoạch",
+    aiPromptPlaceholder = "Bạn muốn lập kế hoạch gì? (VD: chạy 5km, học Kotlin)",
+    aiFallbackNotice = "AI tạm thời ngoại tuyến — đang dùng gợi ý trên máy",
+    sectionAiAssistant = "TRỢ LÝ AI",
+    aiEnableTitle = "Bật Trợ lý AI",
+    aiEnableSubtitle = "Dùng Trợ lý AI trò chuyện và gợi ý lịch thông minh",
+    aiShareContextTitle = "Gửi ngữ cảnh Việc & Thói quen",
+    aiShareContextSubtitle = "Mặc định tắt. Không bao giờ gửi nội dung Nhật ký.",
+    aiErrDisabled = "Trợ lý AI đang tắt trong Cài đặt.",
+    aiErrInvalidUrl = "Cấu hình dịch vụ AI chưa hợp lệ.",
+    aiErrUnauthorized = "Phiên kết nối hết hạn. Vui lòng thử lại.",
+    aiErrPersonaNotFound = "Hồ sơ trợ lý AI tạm thời không khả dụng.",
+    aiErrRateLimitedFormat = { sec ->
+        if (sec != null) "Bạn hỏi quá nhanh/nhiều. Thử lại sau ${sec}s."
+        else "Đạt giới hạn lượt hỏi. Vui lòng thử lại sau."
+    },
+    aiErrServerBusyFormat = { sec ->
+        if (sec != null) "Hệ thống AI đang bận. Thử lại sau ${sec}s."
+        else "Hệ thống AI đang bận. Vui lòng thử lại sau."
+    },
+    aiErrGenerationFailed = "Không tạo được câu trả lời. Hãy thử lại.",
+    aiErrTimeout = "Hết thời gian chờ phản hồi. Hãy thử lại.",
+    aiErrNetwork = "Hiện không kết nối được Trợ lý AI. Kiểm tra mạng và thử lại."
 )

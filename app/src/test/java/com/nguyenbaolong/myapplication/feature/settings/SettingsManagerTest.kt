@@ -296,6 +296,38 @@ class SettingsManagerTest {
         assertEquals(AppLanguage.SYSTEM, manager.settings.value.appLanguage)
     }
 
+    @Test
+    fun aiAssistantSettingsAndInternalTokenPersistAndWipeCleanly() {
+        val prefs = InMemorySharedPreferences()
+        val manager = SettingsManager(prefs)
+
+        assertTrue(manager.settings.value.aiServerEnabled)
+        assertFalse(manager.settings.value.aiShareContextEnabled)
+        assertEquals("", manager.settings.value.aiDeviceToken)
+
+        manager.setAiDeviceToken("tok.abc", "https://api.example.com/")
+        manager.setAiShareContextEnabled(true)
+        manager.setAiServerEnabled(false)
+
+        val reloaded = SettingsManager(prefs)
+        assertFalse(reloaded.settings.value.aiServerEnabled)
+        assertEquals("tok.abc", reloaded.settings.value.aiDeviceToken)
+        assertEquals("https://api.example.com", reloaded.settings.value.aiTokenServerUrl)
+        assertTrue(reloaded.settings.value.aiShareContextEnabled)
+
+        reloaded.clearAiDeviceToken()
+        assertEquals("", reloaded.settings.value.aiDeviceToken)
+        assertEquals("", reloaded.settings.value.aiTokenServerUrl)
+
+        reloaded.setAiDeviceToken("tok.final", "https://api.example.com")
+        reloaded.clearAllSettings()
+        val wiped = reloaded.settings.value
+        assertTrue(wiped.aiServerEnabled)
+        assertEquals("", wiped.aiDeviceToken)
+        assertEquals("", wiped.aiTokenServerUrl)
+        assertFalse(wiped.aiShareContextEnabled)
+    }
+
     /** Small in-memory fake of [SharedPreferences] for deterministic JVM unit tests. */
     private class InMemorySharedPreferences : SharedPreferences {
         private val data = mutableMapOf<String, Any?>()

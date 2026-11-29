@@ -13,6 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.feature.ai.domain.BuildAiPlanPromptUseCase
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachSheet
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachViewModel
 import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintSheet
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitScreen
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
@@ -32,11 +35,14 @@ fun PlannerScreen(
     habitViewModel: HabitViewModel,
     journalViewModel: JournalViewModel? = null,
     settingsManager: SettingsManager? = null,
+    aiCoachViewModel: AiCoachViewModel? = null,
+    buildAiPlanPromptUseCase: BuildAiPlanPromptUseCase? = null,
     initialTab: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var showAiSheet by remember { mutableStateOf(false) }
+    var showAiCoachSheet by remember { mutableStateOf(false) }
     var showFocusSheet by remember { mutableStateOf(false) }
     val strings = LocalAppStrings.current
 
@@ -69,6 +75,26 @@ fun PlannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (aiCoachViewModel != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .size(36.dp)
+                            .bounceClick { showAiCoachSheet = true }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = AppIcons.Chat,
+                                contentDescription = strings.aiCoachTitle,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -197,7 +223,16 @@ fun PlannerScreen(
             AiProposalSheet(
                 taskViewModel = taskViewModel,
                 habitViewModel = habitViewModel,
+                buildAiPlanPromptUseCase = buildAiPlanPromptUseCase,
+                onOpenAiCoach = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
                 onDismiss = { showAiSheet = false }
+            )
+        }
+
+        if (showAiCoachSheet && aiCoachViewModel != null) {
+            AiCoachSheet(
+                viewModel = aiCoachViewModel,
+                onDismiss = { showAiCoachSheet = false }
             )
         }
 

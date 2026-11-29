@@ -65,6 +65,9 @@ import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.core.utils.TimeOfDay
 import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintSheet
+import com.nguyenbaolong.myapplication.feature.ai.domain.BuildAiPlanPromptUseCase
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachSheet
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachViewModel
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiItem
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiState
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
@@ -109,6 +112,8 @@ fun TodayScreen(
     habitViewModel: HabitViewModel,
     journalViewModel: JournalViewModel? = null,
     settingsManager: SettingsManager? = null,
+    aiCoachViewModel: AiCoachViewModel? = null,
+    buildAiPlanPromptUseCase: BuildAiPlanPromptUseCase? = null,
     initialTab: Int = 0,
     onNavigateToSchedule: () -> Unit = {},
     onNavigateToHabits: () -> Unit = {},
@@ -128,6 +133,7 @@ fun TodayScreen(
     }
 
     var showAiProposalSheet by remember { mutableStateOf(false) }
+    var showAiCoachSheet by remember { mutableStateOf(false) }
     var showQuickMoveSheet by remember { mutableStateOf(false) }
     var showFocusSprintSheet by remember { mutableStateOf(false) }
     var showShopSheet by remember { mutableStateOf(false) }
@@ -238,6 +244,7 @@ fun TodayScreen(
                         onShieldClick = { showShieldTooltip = true },
                         onShopClick = { showShopSheet = true },
                         onBagClick = { showBagSheet = true },
+                        onAiCoachClick = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
                         onLevelUp = { confettiTrigger++ }
                     )
                 }
@@ -452,7 +459,16 @@ fun TodayScreen(
                 AiProposalSheet(
                     taskViewModel = taskViewModel,
                     habitViewModel = habitViewModel,
+                    buildAiPlanPromptUseCase = buildAiPlanPromptUseCase,
+                    onOpenAiCoach = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
                     onDismiss = { showAiProposalSheet = false }
+                )
+            }
+
+            if (showAiCoachSheet && aiCoachViewModel != null) {
+                AiCoachSheet(
+                    viewModel = aiCoachViewModel,
+                    onDismiss = { showAiCoachSheet = false }
                 )
             }
 

@@ -193,5 +193,50 @@ val EnStrings = AppStrings(
         "Every completed goal earns coins to unlock hats, outfits, and scenic habitats.",
         "Spin 60-second desk exercises, run Focus Sprints, or reset with Box Breathing.",
         "Log by voice or text with zero cloud tracking and share Daily Effort Receipts."
-    )
+    ),
+
+    // AI Assistant & Coach
+    aiCoachTitle = "AI Coach",
+    aiCoachEmptyTitle = "Chat with Effy AI",
+    aiCoachEmptySubtitle = "Ask for focus advice, habit ideas, or gentle accountability.",
+    aiCoachInputHint = "Ask AI Coach...",
+    aiCoachQuickPrompts = listOf(
+        "Help me plan a focused 30-min block today",
+        "Suggest a realistic morning habit",
+        "How do I restart after missing a day?"
+    ),
+    aiShareTodayContext = "Share today's tasks & habits",
+    aiClearChat = "Clear",
+    aiSend = "Send",
+    aiStop = "Stop",
+    aiServerOnline = "Online",
+    aiServerOffline = "Offline",
+    aiServerDisabled = "Turned Off",
+    aiChecking = "Connecting...",
+    aiSourceServer = "Smart AI",
+    aiSourceOffline = "Offline Plan",
+    aiGenerating = "Thinking...",
+    aiGenerate = "Generate",
+    aiPromptPlaceholder = "What goal do you want to plan? (e.g. 5K running, daily coding)",
+    aiFallbackNotice = "AI temporarily unavailable — showing offline plan",
+    sectionAiAssistant = "AI ASSISTANT",
+    aiEnableTitle = "Enable AI Assistant",
+    aiEnableSubtitle = "Use AI Coach chat and smart routine suggestions",
+    aiShareContextTitle = "Share Today Tasks & Habits",
+    aiShareContextSubtitle = "Off by default. Never sends private Journal text.",
+    aiErrDisabled = "AI Assistant is turned off in Settings.",
+    aiErrInvalidUrl = "AI service configuration is invalid.",
+    aiErrUnauthorized = "Session expired. Please retry.",
+    aiErrPersonaNotFound = "AI profile is currently unavailable.",
+    aiErrRateLimitedFormat = { sec ->
+        if (sec != null) "Too many messages. Please wait ${sec}s."
+        else "Too many messages. Please wait a moment."
+    },
+    aiErrServerBusyFormat = { sec ->
+        if (sec != null) "AI Assistant is busy. Retry in ${sec}s."
+        else "AI Assistant is busy. Please try again shortly."
+    },
+    aiErrGenerationFailed = "Could not generate a reply. Please try again.",
+    aiErrTimeout = "Response timed out. Please try again.",
+    aiErrNetwork = "Cannot connect to AI Assistant right now. Check your network."
 )

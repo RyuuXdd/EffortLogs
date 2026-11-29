@@ -25,30 +25,65 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.utils.TimeOfDay
+import com.nguyenbaolong.myapplication.feature.ai.domain.AiErrorKind
+import com.nguyenbaolong.myapplication.feature.ai.domain.BuildAiPlanPromptUseCase
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.planner.domain.PlannerAiEngine
 import com.nguyenbaolong.myapplication.feature.planner.domain.ProposalItem
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Interactive AI Assistant for Task & Habit Planning.
- * Displays generated items as an interactive proposal list where the user
- * can check/uncheck items, adjust time/frequency, and batch insert.
+ * Uses [BuildAiPlanPromptUseCase] (LocalChat AI server) when available and enabled,
+ * falling back cleanly to [PlannerAiEngine] offline.
  */
 @Composable
 fun AiProposalSheet(
     taskViewModel: TaskViewModel,
     habitViewModel: HabitViewModel,
+    buildAiPlanPromptUseCase: BuildAiPlanPromptUseCase? = null,
+    onOpenAiCoach: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
     var promptInput by remember { mutableStateOf("") }
     var currentProposal by remember {
         mutableStateOf(PlannerAiEngine.generatePlan("Study 30 mins every day this week"))
     }
     var itemsList by remember { mutableStateOf(currentProposal.items) }
+    var isGenerating by remember { mutableStateOf(false) }
+    var isFromServer by remember { mutableStateOf(false) }
+    var fallbackErrorKind by remember { mutableStateOf<AiErrorKind?>(null) }
+    var generateJob by remember { mutableStateOf<Job?>(null) }
+
+    val triggerGenerate: (String) -> Unit = { query ->
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) {
+            if (buildAiPlanPromptUseCase == null) {
+                val plan = PlannerAiEngine.generatePlan(trimmed)
+                currentProposal = plan
+                itemsList = plan.items
+                isFromServer = false
+                fallbackErrorKind = null
+            } else {
+                generateJob?.cancel()
+                generateJob = scope.launch {
+                    isGenerating = true
+                    val result = buildAiPlanPromptUseCase.generate(trimmed)
+                    currentProposal = result.plan
+                    itemsList = result.plan.items
+                    isFromServer = result.isFromServer
+                    fallbackErrorKind = result.fallbackReason
+                    isGenerating = false
+                }
+            }
+        }
+    }
 
     val quickPills = listOf(
         AppIcons.Fitness to "5K Running Routine",
@@ -108,8 +143,45 @@ fun AiProposalSheet(
                         }
                     }
 
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = strings.close)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenAiCoach != null) {
+                            Surface(
+                                onClick = {
+                                    generateJob?.cancel()
+                                    onDismiss()
+                                    onOpenAiCoach()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Chat,
+                                        contentDescription = strings.aiCoachTitle,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = strings.aiCoachTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                        }
+
+                        IconButton(onClick = {
+                            generateJob?.cancel()
+                            onDismiss()
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = strings.close)
+                        }
                     }
                 }
 
@@ -119,20 +191,24 @@ fun AiProposalSheet(
                 OutlinedTextField(
                     value = promptInput,
                     onValueChange = { promptInput = it },
-                    placeholder = { Text("What goal do you want to plan? (e.g. 5K running, daily coding)") },
+                    placeholder = { Text(strings.aiPromptPlaceholder) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
                         TextButton(
-                            onClick = {
-                                if (promptInput.isNotBlank()) {
-                                    val plan = PlannerAiEngine.generatePlan(promptInput)
-                                    currentProposal = plan
-                                    itemsList = plan.items
-                                }
-                            }
+                            enabled = !isGenerating && promptInput.isNotBlank(),
+                            onClick = { triggerGenerate(promptInput) }
                         ) {
-                            Text("Generate", fontWeight = FontWeight.Bold)
+                            if (isGenerating) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.aiGenerating, fontWeight = FontWeight.Bold)
+                            } else {
+                                Text(strings.aiGenerate, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 )
@@ -147,10 +223,10 @@ fun AiProposalSheet(
                     quickPills.take(2).forEach { (icon, pillText) ->
                         Surface(
                             onClick = {
-                                promptInput = pillText
-                                val plan = PlannerAiEngine.generatePlan(pillText)
-                                currentProposal = plan
-                                itemsList = plan.items
+                                if (!isGenerating) {
+                                    promptInput = pillText
+                                    triggerGenerate(pillText)
+                                }
                             },
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -194,20 +270,48 @@ fun AiProposalSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "PROPOSAL PLAN",
-                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "PROPOSAL PLAN",
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isFromServer) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                                ) {
+                                    Text(
+                                        text = if (isFromServer) strings.aiSourceServer else strings.aiSourceOffline,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isFromServer) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = currentProposal.goalSummary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
+                            if (!isFromServer && fallbackErrorKind != null && fallbackErrorKind != AiErrorKind.DISABLED) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = strings.aiFallbackNotice,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
+
+                        Spacer(Modifier.width(8.dp))
 
                         val selectedCount = itemsList.count { it.isSelected }
                         Text(
@@ -365,7 +469,8 @@ private fun InteractiveProposalItemRow(
                     Spacer(Modifier.width(6.dp))
 
                     val (scheduleIcon, scheduleText) = when {
-                        item.isHabit && item.frequencyType == "SPECIFIC_DAYS" -> AppIcons.Calendar to "Mon, Wed, Fri"
+                        item.isHabit && item.frequencyType == "SPECIFIC_DAYS" ->
+                            AppIcons.Calendar to formatSpecificDaysLabel(item.targetDays)
                         item.isHabit -> AppIcons.Calendar to "Daily"
                         item.timeOfDay == TimeOfDay.MORNING -> AppIcons.Morning to "Morning"
                         item.timeOfDay == TimeOfDay.AFTERNOON -> AppIcons.Afternoon to "Afternoon"
@@ -400,4 +505,14 @@ private fun InteractiveProposalItemRow(
             }
         }
     }
+}
+
+private fun formatSpecificDaysLabel(targetDays: String): String {
+    val dayNames = mapOf(
+        1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu",
+        5 to "Fri", 6 to "Sat", 7 to "Sun"
+    )
+    val parsed = targetDays.split(",")
+        .mapNotNull { it.trim().toIntOrNull()?.let(dayNames::get) }
+    return if (parsed.isEmpty()) "Specific Days" else parsed.joinToString(", ")
 }

@@ -62,7 +62,11 @@ data class AppSettings(
     val dailyRewardedEpochDay: Long = 0L,
     val ownedCosmeticIds: Set<String> = MascotCatalog.defaultFreeIds,
     val equippedLoadout: MascotLoadout = MascotLoadout.Default,
-    val appLanguage: AppLanguage = AppLanguage.SYSTEM
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val aiServerEnabled: Boolean = true,
+    val aiDeviceToken: String = "",
+    val aiTokenServerUrl: String = "",
+    val aiShareContextEnabled: Boolean = false
 )
 
 class SettingsManager internal constructor(
@@ -122,7 +126,11 @@ class SettingsManager internal constructor(
                 handheldId = prefs.getString("equipped_handheld", MascotCatalog.NONE_HANDHELD) ?: MascotCatalog.NONE_HANDHELD,
                 featherColorId = prefs.getString("equipped_feather_color", MascotCatalog.COLOR_TANGERINE) ?: MascotCatalog.COLOR_TANGERINE
             ),
-            appLanguage = AppLanguage.fromName(prefs.getString("app_language", AppLanguage.SYSTEM.name))
+            appLanguage = AppLanguage.fromName(prefs.getString("app_language", AppLanguage.SYSTEM.name)),
+            aiServerEnabled = prefs.getBoolean("ai_server_enabled", true),
+            aiDeviceToken = prefs.getString("ai_device_token", "") ?: "",
+            aiTokenServerUrl = prefs.getString("ai_token_server_url", "") ?: "",
+            aiShareContextEnabled = prefs.getBoolean("ai_share_context_enabled", false)
         )
     }
 
@@ -229,6 +237,40 @@ class SettingsManager internal constructor(
     fun setAppLanguage(language: AppLanguage) {
         prefs.edit().putString("app_language", language.name).apply()
         _settings.value = _settings.value.copy(appLanguage = language)
+    }
+
+    fun setAiServerEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("ai_server_enabled", enabled).apply()
+        _settings.value = _settings.value.copy(aiServerEnabled = enabled)
+    }
+
+    fun setAiDeviceToken(token: String, serverUrl: String = "") {
+        val trimmedToken = token.trim()
+        val trimmedUrl = serverUrl.trim().trimEnd('/')
+        prefs.edit()
+            .putString("ai_device_token", trimmedToken)
+            .putString("ai_token_server_url", trimmedUrl)
+            .apply()
+        _settings.value = _settings.value.copy(
+            aiDeviceToken = trimmedToken,
+            aiTokenServerUrl = trimmedUrl
+        )
+    }
+
+    fun clearAiDeviceToken() {
+        prefs.edit()
+            .remove("ai_device_token")
+            .remove("ai_token_server_url")
+            .apply()
+        _settings.value = _settings.value.copy(
+            aiDeviceToken = "",
+            aiTokenServerUrl = ""
+        )
+    }
+
+    fun setAiShareContextEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("ai_share_context_enabled", enabled).apply()
+        _settings.value = _settings.value.copy(aiShareContextEnabled = enabled)
     }
 
     /** Persists the user's selected [HabitatTheme] ID with safe fallback to Sunny Meadow. */

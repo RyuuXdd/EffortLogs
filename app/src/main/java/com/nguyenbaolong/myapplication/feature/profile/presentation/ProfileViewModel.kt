@@ -76,6 +76,14 @@ class ProfileViewModel(
         settingsManager.setAppLanguage(language)
     }
 
+    fun setAiServerEnabled(enabled: Boolean) {
+        settingsManager.setAiServerEnabled(enabled)
+    }
+
+    fun setAiShareContextEnabled(enabled: Boolean) {
+        settingsManager.setAiShareContextEnabled(enabled)
+    }
+
     fun wipeData(onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
             taskRepository.deleteAllTasks()

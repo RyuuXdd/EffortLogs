@@ -42,6 +42,8 @@ import com.nguyenbaolong.myapplication.core.di.AppContainer
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.CoinRewardNotificationHost
 import com.nguyenbaolong.myapplication.core.ui.NavDockIcon
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachViewModel
+import com.nguyenbaolong.myapplication.feature.ai.presentation.AiCoachViewModelFactory
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModelFactory
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalScreen
@@ -104,6 +106,13 @@ fun AppNavigation(
             container.habitRepository,
             container.journalRepository,
             container.settingsManager
+        )
+    )
+    val aiCoachViewModel: AiCoachViewModel = viewModel(
+        factory = AiCoachViewModelFactory(
+            aiRepository = container.aiRepository,
+            settingsManager = container.settingsManager,
+            contextProvider = { container.buildDailyAiContextUseCase() }
         )
     )
 
@@ -170,6 +179,8 @@ fun AppNavigation(
                         habitViewModel = habitViewModel,
                         journalViewModel = journalViewModel,
                         settingsManager = container.settingsManager,
+                        aiCoachViewModel = aiCoachViewModel,
+                        buildAiPlanPromptUseCase = container.buildAiPlanPromptUseCase,
                         onNavigateToSchedule = {
                             navController.navigate("planner/0") {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -209,6 +220,8 @@ fun AppNavigation(
                         habitViewModel = habitViewModel,
                         journalViewModel = journalViewModel,
                         settingsManager = container.settingsManager,
+                        aiCoachViewModel = aiCoachViewModel,
+                        buildAiPlanPromptUseCase = container.buildAiPlanPromptUseCase,
                         initialTab = tab
                     )
                 }
@@ -218,6 +231,8 @@ fun AppNavigation(
                         habitViewModel = habitViewModel,
                         journalViewModel = journalViewModel,
                         settingsManager = container.settingsManager,
+                        aiCoachViewModel = aiCoachViewModel,
+                        buildAiPlanPromptUseCase = container.buildAiPlanPromptUseCase,
                         initialTab = 0
                     )
                 }

@@ -172,6 +172,7 @@ fun ScenicCompanionStage(
     onShieldClick: () -> Unit,
     onShopClick: () -> Unit,
     onBagClick: () -> Unit,
+    onAiCoachClick: (() -> Unit)? = null,
     onLevelUp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -356,41 +357,76 @@ fun ScenicCompanionStage(
 
             Spacer(Modifier.height(4.dp))
 
-            // Compact 1-line Companion / Level pill (tapping opens Goal & Habitat sheet)
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shadowElevation = 2.dp,
-                modifier = Modifier.bounceClick {
-                    showLevelUpPill = false
-                    showProgressSheet = true
-                }
+            // Compact 1-line Companion / Level pill + quick AI Coach pill
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.bounceClick {
+                        showLevelUpPill = false
+                        showProgressSheet = true
+                    }
                 ) {
-                    Text(
-                        text = if (showLevelUpPill) "${strings.levelUpPrefix} Lv.${stage.stageNumber}" else companionName,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (showLevelUpPill) stage.accentColor else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Lv.${stage.stageNumber}",
-                        style = MaterialTheme.typography.labelSmall.withTabularNumbers(),
-                        fontWeight = FontWeight.Bold,
-                        color = stage.accentColor
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (showLevelUpPill) "${strings.levelUpPrefix} Lv.${stage.stageNumber}" else companionName,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (showLevelUpPill) stage.accentColor else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Lv.${stage.stageNumber}",
+                            style = MaterialTheme.typography.labelSmall.withTabularNumbers(),
+                            fontWeight = FontWeight.Bold,
+                            color = stage.accentColor
+                        )
+                    }
+                }
+
+                if (onAiCoachClick != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.bounceClick(onClick = onAiCoachClick)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Chat,
+                                contentDescription = strings.aiCoachTitle,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = strings.aiCoachTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

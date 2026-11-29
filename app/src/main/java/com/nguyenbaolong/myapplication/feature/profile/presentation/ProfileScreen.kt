@@ -347,6 +347,67 @@ fun ProfileScreen(
                 }
             }
 
+            // ── 1b. AI ASSISTANT PREFERENCES (End-User Friendly) ─────────────
+            SettingsSectionLabel(strings.sectionAiAssistant)
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsRowLeading(
+                            icon = AppIcons.AiBot,
+                            title = strings.aiEnableTitle,
+                            subtitle = strings.aiEnableSubtitle,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = state.settings.aiServerEnabled,
+                            onCheckedChange = { viewModel.setAiServerEnabled(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SettingsRowLeading(
+                            icon = AppIcons.Privacy,
+                            title = strings.aiShareContextTitle,
+                            subtitle = strings.aiShareContextSubtitle,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = state.settings.aiShareContextEnabled,
+                            onCheckedChange = { viewModel.setAiShareContextEnabled(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+
             // ── 2. MIDDLE SECTION: ABOUT & PRIVACY (Expandable) + REMINDERS ──
             SettingsSectionLabel(strings.sectionAboutPrivacy)
 
@@ -399,8 +460,8 @@ fun ProfileScreen(
                             )
                             PrivacyDetailItem(
                                 icon = AppIcons.Block,
-                                title = "Zero Telemetry & No Internet Permission",
-                                desc = "Effort Logs does not declare INTERNET permission, contains zero analytics SDKs, and works offline in Airplane Mode."
+                                title = "Zero Telemetry & Opt-In AI Assistant",
+                                desc = "Core data stays offline in SQLite with zero analytics. AI requests are only sent when you chat or generate an AI plan, and sharing today's tasks/habits is off by default."
                             )
                         }
                     }
