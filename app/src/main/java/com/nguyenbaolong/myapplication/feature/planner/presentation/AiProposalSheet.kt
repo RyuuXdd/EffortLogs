@@ -29,6 +29,7 @@ import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.planner.domain.PlannerAiEngine
 import com.nguyenbaolong.myapplication.feature.planner.domain.ProposalItem
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 
 /**
  * Interactive AI Assistant for Task & Habit Planning.
@@ -42,6 +43,7 @@ fun AiProposalSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var promptInput by remember { mutableStateOf("") }
     var currentProposal by remember {
         mutableStateOf(PlannerAiEngine.generatePlan("Study 30 mins every day this week"))
@@ -98,21 +100,16 @@ fun AiProposalSheet(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "AI Planning Assistant",
+                                text = strings.aiPlannerTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Interactive Schedule & Habit Proposal",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = strings.close)
                     }
                 }
 
@@ -294,7 +291,7 @@ fun AiProposalSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Text("Add Selected ($checkedCount)", fontWeight = FontWeight.Bold)
+                            Text(strings.addSelectedFormat(checkedCount), fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(6.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,

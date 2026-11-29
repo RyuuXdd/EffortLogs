@@ -29,10 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.ProgressLow
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 import java.util.Locale
@@ -51,6 +53,7 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalAppStrings.current
 
     var showStep1Dialog by remember { mutableStateOf(false) }
     var showStep2Dialog by remember { mutableStateOf(false) }
@@ -79,14 +82,14 @@ fun ProfileScreen(
             ) {
                 Column {
                     Text(
-                        text = "SETTINGS & PREFERENCES",
+                        text = strings.settingsHeader,
                         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Settings",
+                        text = strings.settingsTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -111,7 +114,7 @@ fun ProfileScreen(
             }
 
             // ── 1. TOP SECTION: APP PREFERENCES ──────────────────────────────
-            SettingsSectionLabel("APP PREFERENCES")
+            SettingsSectionLabel(strings.sectionPreferences)
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -120,6 +123,59 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    // Instant Language Selector (Tiếng Việt | English | System)
+                    Column {
+                        SettingsRowLeading(
+                            icon = AppIcons.Language,
+                            title = strings.languageTitle,
+                            subtitle = strings.languageSubtitle
+                        )
+
+                        Spacer(Modifier.height(10.dp))
+
+                        val languages = listOf(
+                            AppLanguage.VI to strings.langVietnamese,
+                            AppLanguage.EN to strings.langEnglish,
+                            AppLanguage.SYSTEM to strings.langSystem
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            languages.forEach { (lang, label) ->
+                                val isSelected = state.settings.appLanguage == lang
+                                Surface(
+                                    onClick = { viewModel.setAppLanguage(lang) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 14.dp)
+                    )
+
                     // Start of Day Hour (00:00 - 23:00)
                     Row(
                         modifier = Modifier
@@ -130,8 +186,8 @@ fun ProfileScreen(
                     ) {
                         SettingsRowLeading(
                             icon = AppIcons.Reminder,
-                            title = "Start of Day Hour",
-                            subtitle = "Boundary for streaks & daily reset",
+                            title = strings.startOfDayTitle,
+                            subtitle = strings.startOfDaySubtitle,
                             modifier = Modifier.weight(1f)
                         )
                         Surface(
@@ -158,16 +214,16 @@ fun ProfileScreen(
                     Column {
                         SettingsRowLeading(
                             icon = AppIcons.Theme,
-                            title = "Display Theme",
-                            subtitle = "Warm Editorial Light or Dark mode"
+                            title = strings.displayThemeTitle,
+                            subtitle = strings.displayThemeSubtitle
                         )
 
                         Spacer(Modifier.height(10.dp))
 
                         val modes = listOf(
-                            Triple(AppThemeMode.LIGHT, "Light", AppIcons.Afternoon),
-                            Triple(AppThemeMode.DARK, "Dark", AppIcons.Evening),
-                            Triple(AppThemeMode.SYSTEM, "System", AppIcons.SystemTheme)
+                            Triple(AppThemeMode.LIGHT, strings.themeLight, AppIcons.Afternoon),
+                            Triple(AppThemeMode.DARK, strings.themeDark, AppIcons.Evening),
+                            Triple(AppThemeMode.SYSTEM, strings.themeSystem, AppIcons.SystemTheme)
                         )
 
                         Row(
@@ -222,8 +278,8 @@ fun ProfileScreen(
                     ) {
                         SettingsRowLeading(
                             icon = AppIcons.Language,
-                            title = "Speech Language",
-                            subtitle = "English (US) • On-device recognizer",
+                            title = strings.speechLanguageTitle,
+                            subtitle = strings.speechLanguageSubtitle,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -241,8 +297,8 @@ fun ProfileScreen(
                     ) {
                         SettingsRowLeading(
                             icon = AppIcons.Sparkle,
-                            title = "Reduce Animations",
-                            subtitle = "Use calmer fades instead of spring & confetti",
+                            title = strings.reduceAnimationsTitle,
+                            subtitle = strings.reduceAnimationsSubtitle,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -271,8 +327,8 @@ fun ProfileScreen(
                     ) {
                         SettingsRowLeading(
                             icon = AppIcons.Guide,
-                            title = "Replay App Guide",
-                            subtitle = "Revisit dashboard, Quick Move & Focus walkthrough",
+                            title = strings.replayGuideTitle,
+                            subtitle = strings.replayGuideSubtitle,
                             modifier = Modifier.weight(1f)
                         )
                         Surface(
@@ -280,7 +336,7 @@ fun ProfileScreen(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = "Replay",
+                                text = strings.replayAction,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -292,7 +348,7 @@ fun ProfileScreen(
             }
 
             // ── 2. MIDDLE SECTION: ABOUT & PRIVACY (Expandable) + REMINDERS ──
-            SettingsSectionLabel("ABOUT & PRIVACY")
+            SettingsSectionLabel(strings.sectionAboutPrivacy)
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -310,8 +366,8 @@ fun ProfileScreen(
                     ) {
                         SettingsRowLeading(
                             icon = AppIcons.Privacy,
-                            title = "100% On-Device Privacy",
-                            subtitle = "Zero cloud sync, zero internet permission",
+                            title = strings.privacyBadge,
+                            subtitle = "",
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
@@ -502,7 +558,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Export JSON",
+                                    text = strings.exportJson,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -532,7 +588,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Export CSV",
+                                    text = strings.exportCsv,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -564,7 +620,7 @@ fun ProfileScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Wipe All Personal Data (2-Step)",
+                                text = strings.wipeAllData,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ProgressLow

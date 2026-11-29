@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AnimatedRollingNumber
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
@@ -54,11 +55,14 @@ import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityLogEnt
 import com.nguyenbaolong.myapplication.feature.journal.data.local.InputType
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewModel
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.today.presentation.getCompanionStage
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoDarkSoft
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoSoft
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
@@ -96,6 +100,8 @@ fun FocusSprintSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptic = LocalHapticFeedback.current
+    val strings = LocalAppStrings.current
+    val isVi = LocalAppLanguage.current == AppLanguage.VI
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
 
@@ -156,6 +162,10 @@ fun FocusSprintSheet(
         if (!sprintRewardGranted) {
             sprintRewardGranted = true
             settingsManager?.addCompanionXp(FocusSprintUtils.SPRINT_XP_REWARD)
+            settingsManager?.awardCoins(
+                amount = CoinRewardEngine.FOCUS_SPRINT_COMPLETE,
+                reason = strings.coinFocusSprint
+            )
             confettiTrigger++
         }
     }
@@ -233,19 +243,10 @@ fun FocusSprintSheet(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = activeMode.label,
+                                text = if (activeMode == FocusMode.SPRINT) strings.focusSprintMode else strings.boxBreathingMode,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (activeMode == FocusMode.SPRINT) {
-                                    "Distraction-free deep work timer"
-                                } else {
-                                    "1-minute 4-4-4-4 calm reset"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -256,14 +257,14 @@ fun FocusSprintSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close Focus Sheet",
+                            contentDescription = strings.close,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
                 // 2-Mode Segmented Pill (locked gently while a live session runs)
                 Surface(
@@ -309,7 +310,7 @@ fun FocusSprintSheet(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = mode.label,
+                                        text = if (mode == FocusMode.SPRINT) strings.focusSprintMode else strings.boxBreathingMode,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) {
@@ -438,6 +439,10 @@ fun FocusSprintSheet(
                                         if (!breathingRewardGranted) {
                                             breathingRewardGranted = true
                                             settingsManager?.addCompanionXp(FocusSprintUtils.BREATHING_XP_REWARD)
+                                            settingsManager?.awardCoins(
+                                                amount = CoinRewardEngine.BOX_BREATHING_COMPLETE,
+                                                reason = strings.coinBreathingDone
+                                            )
                                             confettiTrigger++
                                         }
                                     } else {
@@ -1092,6 +1097,8 @@ private fun BoxBreathingModeContent(
     onDone: () -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val strings = LocalAppStrings.current
+    val isVi = LocalAppLanguage.current == AppLanguage.VI
     val phaseProgress = remember { Animatable(0f) }
 
     // Smooth 4-second phase animation loop
@@ -1268,9 +1275,11 @@ private fun BoxBreathingModeContent(
             // Ready or Running: Layered Compose Canvas Breathing Orb
             Text(
                 text = if (stage == BreathingStage.READY) {
-                    "4 cycles • 4s Inhale • 4s Hold • 4s Exhale • 4s Hold"
+                    if (isVi) "4 chu kỳ • 4s Hít • 4s Giữ • 4s Thở • 4s Giữ"
+                    else "4 cycles • 4s Inhale • 4s Hold • 4s Exhale • 4s Hold"
                 } else {
-                    "Cycle $cycle of ${FocusSprintUtils.BREATHING_TOTAL_CYCLES}"
+                    if (isVi) "Chu kỳ $cycle / ${FocusSprintUtils.BREATHING_TOTAL_CYCLES}"
+                    else "Cycle $cycle of ${FocusSprintUtils.BREATHING_TOTAL_CYCLES}"
                 },
                 style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1314,7 +1323,11 @@ private fun BoxBreathingModeContent(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (stage == BreathingStage.READY) "Ready" else phase.label,
+                        text = if (stage == BreathingStage.READY) {
+                            if (isVi) "Sẵn sàng" else "Ready"
+                        } else {
+                            FocusSprintUtils.localizedPhaseLabel(phase, isVi)
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1335,9 +1348,10 @@ private fun BoxBreathingModeContent(
 
             Text(
                 text = if (stage == BreathingStage.READY) {
-                    "Calm your nervous system in one minute before deep work."
+                    if (isVi) "Làm dịu tâm trí trong 1 phút trước khi tập trung."
+                    else "Calm your mind in one minute before deep work."
                 } else {
-                    phase.instruction
+                    FocusSprintUtils.localizedPhaseInstruction(phase, isVi)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1358,7 +1372,7 @@ private fun BoxBreathingModeContent(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Start 1-Min Box Breathing",
+                            text = if (isVi) "Bắt đầu Thở hộp 1 phút" else "Start 1-Min Box Breathing",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.surface

@@ -1,5 +1,8 @@
 package com.nguyenbaolong.myapplication.feature.today.presentation
 
+import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
+import com.nguyenbaolong.myapplication.core.ui.SkyTimeOfDay
+import com.nguyenbaolong.myapplication.core.ui.resolveSkyTimeOfDay
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ProgressLow
 import com.nguyenbaolong.myapplication.ui.theme.ProgressMid
@@ -57,5 +60,26 @@ class CompanionAndProgressTest {
         assertEquals(false, shouldShowRescueMode(hourOfDay = 21, completionPercentage = 50))
         assertEquals(true, shouldShowRescueMode(hourOfDay = 19, completionPercentage = 29))
         assertEquals(true, shouldShowRescueMode(hourOfDay = 22, completionPercentage = 0))
+    }
+
+    @Test
+    fun habitatThemeResolvesAndFallsBackCleanly() {
+        assertEquals(6, HabitatTheme.entries.size)
+        assertEquals(HabitatTheme.AUTUMN_RIVERSIDE, HabitatTheme.fromId("autumn_riverside"))
+        assertEquals(HabitatTheme.HANOI_LANTERN_NIGHT, HabitatTheme.fromId("hanoi_lantern_night"))
+        assertEquals(HabitatTheme.SUNNY_MEADOW, HabitatTheme.fromId("unknown_id"))
+        assertEquals(HabitatTheme.SUNNY_MEADOW, HabitatTheme.fromId(null))
+    }
+
+    @Test
+    fun resolveSkyTimeOfDayMapsAll24Hours() {
+        assertEquals(SkyTimeOfDay.MORNING, resolveSkyTimeOfDay(6))
+        assertEquals(SkyTimeOfDay.MORNING, resolveSkyTimeOfDay(10))
+        assertEquals(SkyTimeOfDay.AFTERNOON, resolveSkyTimeOfDay(11))
+        assertEquals(SkyTimeOfDay.AFTERNOON, resolveSkyTimeOfDay(16))
+        assertEquals(SkyTimeOfDay.SUNSET, resolveSkyTimeOfDay(17))
+        assertEquals(SkyTimeOfDay.SUNSET, resolveSkyTimeOfDay(19))
+        assertEquals(SkyTimeOfDay.NIGHT, resolveSkyTimeOfDay(20))
+        assertEquals(SkyTimeOfDay.NIGHT, resolveSkyTimeOfDay(3))
     }
 }

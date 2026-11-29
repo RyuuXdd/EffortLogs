@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AnimatedRollingNumber
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
@@ -56,8 +57,11 @@ import com.nguyenbaolong.myapplication.feature.quickmove.domain.QuickMoveDifficu
 import com.nguyenbaolong.myapplication.feature.quickmove.domain.QuickMoveEngine
 import com.nguyenbaolong.myapplication.feature.quickmove.domain.QuickMoveExercise
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.today.presentation.getCompanionStage
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
@@ -94,6 +98,8 @@ fun QuickMoveSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val reduceMotion = LocalReduceMotion.current
+    val strings = LocalAppStrings.current
+    val isVi = LocalAppLanguage.current == AppLanguage.VI
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -183,6 +189,10 @@ fun QuickMoveSheet(
                 effectiveDate = effectiveDate,
                 xpReward = currentExercise.xpReward
             )
+            settingsManager?.awardCoins(
+                amount = CoinRewardEngine.QUICK_MOVE_COMPLETE,
+                reason = strings.coinQuickMove
+            )
             sheetConfettiTrigger++
             onMoveCompleted()
         }
@@ -230,19 +240,10 @@ fun QuickMoveSheet(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Quick Move",
+                                text = strings.quickMoveHeader,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = when (step) {
-                                    QuickMoveStep.ROULETTE -> "Zero-equipment movement roulette"
-                                    QuickMoveStep.TIMER -> "Stay with Effy — you've got this"
-                                    QuickMoveStep.VICTORY -> "Movement complete!"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -253,14 +254,18 @@ fun QuickMoveSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close Quick Move",
+                            contentDescription = strings.close,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
+
+                val displayExercise = remember(currentExercise, isVi) {
+                    QuickMoveEngine.localizedExercise(currentExercise, isVi)
+                }
 
                 AnimatedContent(
                     targetState = step,
@@ -272,7 +277,7 @@ fun QuickMoveSheet(
                     when (activeStep) {
                         QuickMoveStep.ROULETTE -> RouletteStepContent(
                             selectedCategory = selectedCategory,
-                            exercise = currentExercise,
+                            exercise = displayExercise,
                             isShuffling = isShuffling,
                             isDarkTheme = isDarkTheme,
                             onSelectCategory = { newCat ->
@@ -288,7 +293,7 @@ fun QuickMoveSheet(
                         )
 
                         QuickMoveStep.TIMER -> TimerStepContent(
-                            exercise = currentExercise,
+                            exercise = displayExercise,
                             stageNumber = stage.stageNumber,
                             totalSeconds = totalSeconds,
                             remainingSeconds = remainingSeconds,
@@ -314,7 +319,7 @@ fun QuickMoveSheet(
                         )
 
                         QuickMoveStep.VICTORY -> VictoryStepContent(
-                            exercise = currentExercise,
+                            exercise = displayExercise,
                             stageNumber = stage.stageNumber,
                             isLoggedToJournal = isLoggedToJournal,
                             canLogToJournal = journalViewModel != null,
@@ -378,6 +383,8 @@ private fun RouletteStepContent(
     onStart: () -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val strings = LocalAppStrings.current
+    val isVi = LocalAppLanguage.current == AppLanguage.VI
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // Horizontal Category Filter Chips
@@ -396,7 +403,7 @@ private fun RouletteStepContent(
                     border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
-                        text = category.label,
+                        text = QuickMoveEngine.localizedCategory(category, isVi),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -568,7 +575,7 @@ private fun RouletteStepContent(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Start Move",
+                    text = strings.startMove,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.surface
@@ -601,7 +608,7 @@ private fun RouletteStepContent(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (isShuffling) "Shuffling..." else "Shuffle Another",
+                    text = if (isShuffling) "..." else strings.spinAgain,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface

@@ -1,23 +1,50 @@
 package com.nguyenbaolong.myapplication.feature.today.presentation
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,49 +56,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
-import com.nguyenbaolong.myapplication.core.ui.AnimatedRollingNumber
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
+import com.nguyenbaolong.myapplication.core.ui.CoinRewardChip
 import com.nguyenbaolong.myapplication.core.ui.FullScreenConfettiOverlay
+import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
 import com.nguyenbaolong.myapplication.core.ui.StaggeredEntrance
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.core.utils.TimeOfDay
+import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintSheet
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiItem
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiState
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewModel
 import com.nguyenbaolong.myapplication.feature.planner.presentation.AiProposalSheet
 import com.nguyenbaolong.myapplication.feature.quickmove.presentation.QuickMoveSheet
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
+import com.nguyenbaolong.myapplication.feature.shop.domain.MascotCatalog
+import com.nguyenbaolong.myapplication.feature.shop.presentation.ShopSheet
+import com.nguyenbaolong.myapplication.feature.shop.presentation.WardrobeBagSheet
 import com.nguyenbaolong.myapplication.feature.task.data.local.TaskEntity
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskUiState
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoDarkSoft
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoSoft
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
-import com.nguyenbaolong.myapplication.ui.theme.ProgressMid
 import com.nguyenbaolong.myapplication.ui.theme.QuickMoveCoral
 import com.nguyenbaolong.myapplication.ui.theme.QuickMoveCoralDarkSoft
 import com.nguyenbaolong.myapplication.ui.theme.QuickMoveCoralSoft
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
+import kotlinx.coroutines.launch
 import java.util.Calendar
-import java.util.Locale
 
 internal fun shouldShowRescueMode(hourOfDay: Int, completionPercentage: Int): Boolean =
     hourOfDay >= 19 && completionPercentage < 30
 
 /**
- * Ultra-Clean Editorial Bento Today Dashboard:
- * 1. Compact Header: Date & Greeting + Streak Flame Pill + AI Sparkle Icon Button
- * 2. Unified Hero Card: Living Mascot + Single Semantic Progress Ring + XP Strip
- *    + Conditional Anti-Guilt "Rescue Mode" Nudge (after 19:00 and < 30% completion)
- * 3. Equal-Height 2-Column Bento Row: Quick Move | AI Planner
- * 4. Unified Compact "Up Next" Card: Inline segmented Schedule/Habits toggle (max 2 items)
- * 5. Slim 1-Line Effort Journal Bar (Voice Mic + Quick Write — no overlapping FAB)
+ * Visual-first, minimal-text Today Dashboard:
+ * 1. Full-bleed Living Scenic Companion Stage (Habitat + Effy + compact frosted overlay pills)
+ * 2. Optional 1-line Anti-Guilt Rescue Mode pill (after 19:00 & <30%)
+ * 3. Crisp 1-row 4-tile Action Strip (Quick Move | Focus | AI Plan | Journal — zero subtitles)
+ * 4. Airy Finch-style Goal List directly on warm linen/slate canvas (no nested card-inside-card)
  */
 @Composable
 fun TodayScreen(
@@ -89,6 +119,7 @@ fun TodayScreen(
     val habitState by habitViewModel.uiState.collectAsStateWithLifecycle()
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
+    val strings = LocalAppStrings.current
 
     val isDarkTheme = when (appSettings?.themeMode) {
         AppThemeMode.DARK -> true
@@ -98,6 +129,9 @@ fun TodayScreen(
 
     var showAiProposalSheet by remember { mutableStateOf(false) }
     var showQuickMoveSheet by remember { mutableStateOf(false) }
+    var showFocusSprintSheet by remember { mutableStateOf(false) }
+    var showShopSheet by remember { mutableStateOf(false) }
+    var showBagSheet by remember { mutableStateOf(false) }
     var showShieldTooltip by remember { mutableStateOf(false) }
     var selectedFocusTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var rescueDismissed by remember { mutableStateOf(false) }
@@ -106,23 +140,17 @@ fun TodayScreen(
     val primaryGoal = appSettings?.primaryGoal ?: "Master Daily Consistency"
     val companionName = appSettings?.companionName ?: "Effort Sprout"
     val companionXp = appSettings?.companionXp ?: 0
+    val effortCoins = appSettings?.effortCoins ?: CoinRewardEngine.WELCOME_BONUS_COINS
+    val ownedCosmeticIds = appSettings?.ownedCosmeticIds ?: MascotCatalog.defaultFreeIds
     val streakShields = appSettings?.streakShields ?: 1
     val startOfDayHour = appSettings?.startOfDayHour ?: 5
+    val selectedHabitat = HabitatTheme.fromId(appSettings?.selectedHabitatId)
     val effectiveDate = DateUtils.getEffectiveDate(startOfDayHour = startOfDayHour)
     val quickMovesToday = appSettings?.let {
         if (it.quickMovesTodayEpochDay == effectiveDate.toEpochDay()) it.quickMovesTodayCount else 0
     } ?: 0
 
-    val today = LocalDate.now()
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-
-    val (greeting, greetingIcon) = when (hour) {
-        in 5..11 -> "Good morning" to AppIcons.Morning
-        in 12..17 -> "Good afternoon" to AppIcons.Afternoon
-        else -> "Good evening" to AppIcons.Evening
-    }
-
-    val formattedDate = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))
 
     val currentTasks = (taskState as? TaskUiState.Success)?.tasks ?: emptyList()
     val currentHabits = (habitState as? HabitUiState.Success)?.habits ?: emptyList()
@@ -137,14 +165,28 @@ fun TodayScreen(
 
     val totalGoals = totalTasks + totalHabits
     val completedGoals = completedTasks + completedHabits
+    val remainingTotal = pendingTasks.size + pendingHabits.size
     val completionPercentage = if (totalGoals > 0) (completedGoals * 100) / totalGoals else 0
     val bestActiveStreak = remember(currentHabits) { currentHabits.maxOfOrNull { it.currentStreak } ?: 0 }
 
-    // Fire full-screen confetti once when transitioning to 100% completion
+    // Default to whichever tab actually has pending items on first load if Tasks is empty
+    LaunchedEffect(totalTasks, totalHabits) {
+        if (pendingTasks.isEmpty() && pendingHabits.isNotEmpty() && selectedFocusTab == 0) {
+            selectedFocusTab = 1
+        }
+    }
+
+    // Fire full-screen confetti & once-per-day All-Done Coin Bonus when reaching 100%
     var previousPercentage by remember { mutableIntStateOf(completionPercentage) }
     LaunchedEffect(completionPercentage, totalGoals) {
         if (totalGoals > 0 && completionPercentage == 100 && previousPercentage < 100) {
             confettiTrigger++
+            settingsManager?.awardCoinsOnce(
+                rewardKey = CoinRewardEngine.dailyAllDoneBonusKey(effectiveDate),
+                amount = CoinRewardEngine.DAILY_ALL_DONE_BONUS,
+                reason = strings.coinAllDone,
+                effectiveDate = effectiveDate
+            )
         }
         previousPercentage = completionPercentage
     }
@@ -166,150 +208,50 @@ fun TodayScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(padding),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // ── Row 1: Compact Editorial Header ───────────────────────────
-                item(key = "today_header") {
-                    StaggeredEntrance(index = 0) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = formattedDate,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = greetingIcon,
-                                        contentDescription = null,
-                                        tint = MascotOrange,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = greeting,
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Compact Streak Flame Pill
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = AppIcons.Streak,
-                                            contentDescription = "Active Streak",
-                                            tint = ProgressMid,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(3.dp))
-                                        AnimatedRollingNumber(
-                                            value = bestActiveStreak,
-                                            suffix = "d",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-
-                                // Sleek Streak Shield Pill
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                    modifier = Modifier.bounceClick { showShieldTooltip = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = AppIcons.Shield,
-                                            contentDescription = "Streak Shields",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(3.dp))
-                                        AnimatedRollingNumber(
-                                            value = streakShields,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-
-                                // Subtle AI Sparkle Quick Trigger
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isDarkTheme) AiIndigoDarkSoft else AiIndigoSoft,
-                                    border = BorderStroke(1.dp, AiIndigo.copy(alpha = 0.2f)),
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .bounceClick { showAiProposalSheet = true }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = AppIcons.Sparkle,
-                                            contentDescription = "Open AI Planner",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // ── 1. Full-Bleed Living Scenic Companion Stage ───────────────
+                item(key = "today_scenic_stage") {
+                    ScenicCompanionStage(
+                        habitatTheme = selectedHabitat,
+                        isDarkTheme = isDarkTheme,
+                        primaryGoal = primaryGoal,
+                        companionName = companionName,
+                        companionXp = companionXp,
+                        effortCoins = effortCoins,
+                        ownedCosmeticIds = ownedCosmeticIds,
+                        bestActiveStreak = bestActiveStreak,
+                        streakShields = streakShields,
+                        completedGoals = completedGoals,
+                        totalGoals = totalGoals,
+                        completionPercentage = completionPercentage,
+                        hourOfDay = hour,
+                        onUpdateGoal = { newGoal, newName ->
+                            settingsManager?.setPrimaryGoal(newGoal)
+                            settingsManager?.setCompanionName(newName)
+                        },
+                        onSelectHabitat = { theme ->
+                            settingsManager?.setSelectedHabitat(theme.id)
+                        },
+                        onShieldClick = { showShieldTooltip = true },
+                        onShopClick = { showShopSheet = true },
+                        onBagClick = { showBagSheet = true },
+                        onLevelUp = { confettiTrigger++ }
+                    )
                 }
 
-                // ── Row 2: Unified Mascot + Semantic Ring Hero Card ───────────
-                item(key = "today_hero") {
-                    StaggeredEntrance(index = 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GoalCompanionCard(
-                                primaryGoal = primaryGoal,
-                                companionName = companionName,
-                                companionXp = companionXp,
-                                completedGoals = completedGoals,
-                                totalGoals = totalGoals,
-                                completionPercentage = completionPercentage,
-                                hourOfDay = hour,
-                                onUpdateGoal = { newGoal, newName ->
-                                    settingsManager?.setPrimaryGoal(newGoal)
-                                    settingsManager?.setCompanionName(newName)
-                                },
-                                onLevelUp = { confettiTrigger++ }
-                            )
-
-                            // Conditional Anti-Guilt "Rescue Mode" Nudge (after 19:00 & <30%)
-                            AnimatedVisibility(
-                                visible = showRescueNudge,
-                                enter = fadeIn(tween(220)),
-                                exit = fadeOut(tween(180))
-                            ) {
-                                RescueModeNudgeBanner(
+                // ── 2. Conditional 1-Line Rescue Mode Pill ───────────────────
+                if (showRescueNudge) {
+                    item(key = "today_rescue_pill") {
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(220)),
+                            exit = fadeOut(tween(180))
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                RescueModeSlimPill(
                                     isDarkTheme = isDarkTheme,
                                     onActionClick = triggerQuickMove,
                                     onDismiss = { rescueDismissed = true }
@@ -319,89 +261,193 @@ fun TodayScreen(
                     }
                 }
 
-                // ── Row 3: Equal-Height 2-Column Bento Action Row ─────────────
-                item(key = "today_bento_actions") {
-                    StaggeredEntrance(index = 2) {
+                // ── 3. Crisp 1-Row 4-Tile Action Strip (ZERO Subtitles!) ─────
+                item(key = "today_action_strip") {
+                    StaggeredEntrance(index = 1) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            val quickMoveBadge = when (quickMovesToday) {
-                                0 -> null
-                                1 -> "1 move today"
-                                else -> "$quickMovesToday moves today"
-                            }
-                            BentoActionTile(
-                                title = "Quick Move",
-                                subtitle = "Bored? 1–3m move",
+                            CompactActionTile(
+                                label = strings.quickMove,
                                 icon = AppIcons.Fitness,
                                 accentColor = QuickMoveCoral,
-                                containerColor = if (isDarkTheme) QuickMoveCoralDarkSoft else QuickMoveCoralSoft,
-                                badgeText = quickMoveBadge,
+                                iconContainer = if (isDarkTheme) QuickMoveCoralDarkSoft else QuickMoveCoralSoft,
+                                badgeCount = quickMovesToday,
                                 onClick = triggerQuickMove,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
+                                modifier = Modifier.weight(1f)
                             )
-
-                            BentoActionTile(
-                                title = "AI Planner",
-                                subtitle = "Build a routine",
+                            CompactActionTile(
+                                label = strings.focus,
+                                icon = AppIcons.Reminder,
+                                accentColor = ProgressHigh,
+                                iconContainer = if (isDarkTheme) Color(0xFF143123) else Color(0xFFDCFCE7),
+                                onClick = { showFocusSprintSheet = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                            CompactActionTile(
+                                label = strings.aiPlan,
                                 icon = AppIcons.Sparkle,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                containerColor = if (isDarkTheme) AiIndigoDarkSoft else AiIndigoSoft,
+                                accentColor = if (isDarkTheme) MaterialTheme.colorScheme.primary else AiIndigo,
+                                iconContainer = if (isDarkTheme) AiIndigoDarkSoft else AiIndigoSoft,
                                 onClick = { showAiProposalSheet = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
+                                modifier = Modifier.weight(1f)
+                            )
+                            CompactActionTile(
+                                label = strings.journal,
+                                icon = AppIcons.Mic,
+                                accentColor = Color(0xFFEC4899),
+                                iconContainer = if (isDarkTheme) Color(0xFF3A1A2D) else Color(0xFFFCE7F3),
+                                onClick = onNavigateToJournal,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
                 }
 
-                // ── Row 4: Unified Compact "Up Next" Focus Card ───────────────
-                item(key = "today_up_next") {
-                    StaggeredEntrance(index = 3) {
-                        UnifiedUpNextCard(
-                            selectedTab = selectedFocusTab,
-                            onSelectTab = { selectedFocusTab = it },
-                            totalTasks = totalTasks,
-                            pendingTasks = pendingTasks,
-                            totalHabits = totalHabits,
-                            pendingHabits = pendingHabits,
-                            onToggleTask = { task ->
-                                val willComplete = !task.isCompleted
-                                taskViewModel.toggleComplete(task)
-                                if (willComplete) {
-                                    settingsManager?.addCompanionXp(10)
+                // ── 4. Clean 1-Line Goals Header + Schedule/Habits Toggle ────
+                item(key = "today_goals_header") {
+                    StaggeredEntrance(index = 2) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when {
+                                    totalGoals == 0 -> strings.todayTitle
+                                    remainingTotal == 0 -> strings.allDoneToday
+                                    remainingTotal == 1 -> strings.oneGoalLeft
+                                    else -> strings.goalsLeftFormat(remainingTotal)
+                                },
+                                style = MaterialTheme.typography.titleMedium.withTabularNumbers(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Compact Schedule / Habits segmented toggle
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Row(modifier = Modifier.padding(3.dp)) {
+                                        MiniSegmentTab(
+                                            label = strings.tasksTab,
+                                            selected = selectedFocusTab == 0,
+                                            onClick = { selectedFocusTab = 0 }
+                                        )
+                                        MiniSegmentTab(
+                                            label = strings.habitsTab,
+                                            selected = selectedFocusTab == 1,
+                                            onClick = { selectedFocusTab = 1 }
+                                        )
+                                    }
                                 }
-                            },
-                            onToggleHabit = { item ->
-                                val willComplete = !item.completedToday
-                                habitViewModel.toggleToday(item.habit.id)
-                                if (willComplete) {
-                                    settingsManager?.addCompanionXp(15)
+
+                                // Compact "+" button jumping to Planner
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .bounceClick {
+                                            if (selectedFocusTab == 0) onNavigateToSchedule() else onNavigateToHabits()
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = strings.add,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
-                            },
-                            onOpenPlanner = {
-                                if (selectedFocusTab == 0) onNavigateToSchedule() else onNavigateToHabits()
                             }
-                        )
+                        }
                     }
                 }
 
-                // ── Row 5: Slim 1-Line Effort Journal Bar ─────────────────────
-                item(key = "today_journal_bar") {
-                    StaggeredEntrance(index = 4) {
-                        SlimJournalQuickBar(
-                            onOpenJournal = onNavigateToJournal
-                        )
+                // ── 5. Airy Finch-Style Individual Goal Cards (No wrapper!) ──
+                if (selectedFocusTab == 0) {
+                    if (pendingTasks.isEmpty()) {
+                        item(key = "today_tasks_empty") {
+                            CompactEmptyRow(
+                                message = if (totalTasks == 0) strings.noTasksYetTapPlus else strings.allTasksDone,
+                                isSuccess = totalTasks > 0,
+                                onClick = onNavigateToSchedule
+                            )
+                        }
+                    } else {
+                        items(pendingTasks.take(6), key = { "today_task_${it.id}" }) { task ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                FinchStyleTaskRow(
+                                    task = task,
+                                    isDarkTheme = isDarkTheme,
+                                    onToggle = {
+                                        val willComplete = !task.isCompleted
+                                        taskViewModel.toggleComplete(task)
+                                        if (willComplete) {
+                                            settingsManager?.addCompanionXp(10)
+                                            settingsManager?.awardCoinsOnce(
+                                                rewardKey = CoinRewardEngine.taskRewardKey(task.id),
+                                                amount = CoinRewardEngine.TASK_COMPLETE,
+                                                reason = strings.coinTaskDone,
+                                                effectiveDate = effectiveDate
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    if (pendingHabits.isEmpty()) {
+                        item(key = "today_habits_empty") {
+                            CompactEmptyRow(
+                                message = if (totalHabits == 0) strings.noHabitsYetTapPlus else strings.allHabitsDone,
+                                isSuccess = totalHabits > 0,
+                                onClick = onNavigateToHabits
+                            )
+                        }
+                    } else {
+                        items(pendingHabits.take(6), key = { "today_habit_${it.habit.id}" }) { item ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                FinchStyleHabitRow(
+                                    item = item,
+                                    isDarkTheme = isDarkTheme,
+                                    onToggle = {
+                                        val willComplete = !item.completedToday
+                                        habitViewModel.toggleToday(item.habit.id)
+                                        if (willComplete) {
+                                            settingsManager?.addCompanionXp(15)
+                                            settingsManager?.awardCoinsOnce(
+                                                rewardKey = CoinRewardEngine.habitRewardKey(item.habit.id),
+                                                amount = CoinRewardEngine.HABIT_COMPLETE,
+                                                reason = strings.coinHabitDone,
+                                                effectiveDate = effectiveDate
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
+            // Modals & Sheets
             if (showAiProposalSheet) {
                 AiProposalSheet(
                     taskViewModel = taskViewModel,
@@ -419,6 +465,31 @@ fun TodayScreen(
                 )
             }
 
+            if (showFocusSprintSheet) {
+                FocusSprintSheet(
+                    journalViewModel = journalViewModel,
+                    settingsManager = settingsManager,
+                    onDismiss = { showFocusSprintSheet = false }
+                )
+            }
+
+            if (showShopSheet && settingsManager != null) {
+                ShopSheet(
+                    settingsManager = settingsManager,
+                    isDarkTheme = isDarkTheme,
+                    onDismiss = { showShopSheet = false }
+                )
+            }
+
+            if (showBagSheet && settingsManager != null) {
+                WardrobeBagSheet(
+                    settingsManager = settingsManager,
+                    isDarkTheme = isDarkTheme,
+                    onOpenShop = { showShopSheet = true },
+                    onDismiss = { showBagSheet = false }
+                )
+            }
+
             if (showShieldTooltip) {
                 AlertDialog(
                     onDismissRequest = { showShieldTooltip = false },
@@ -432,351 +503,218 @@ fun TodayScreen(
                     },
                     title = {
                         Text(
-                            text = "Streak Shields ($streakShields/${SettingsManager.MAX_STREAK_SHIELDS})",
+                            text = strings.shieldTitleFormat(streakShields, SettingsManager.MAX_STREAK_SHIELDS),
                             fontWeight = FontWeight.Bold
                         )
                     },
                     text = {
                         Text(
-                            text = "Real effort earns protection! You receive +1 Streak Shield every ${SettingsManager.XP_PER_STREAK_SHIELD} XP (up to ${SettingsManager.MAX_STREAK_SHIELDS}) to safeguard your streaks on genuine rest or sick days.",
+                            text = strings.shieldDescriptionFormat(SettingsManager.XP_PER_STREAK_SHIELD, SettingsManager.MAX_STREAK_SHIELDS),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     confirmButton = {
-                        Button(onClick = { showShieldTooltip = false }) { Text("Got it") }
+                        Button(onClick = { showShieldTooltip = false }) { Text(strings.gotIt) }
                     }
                 )
             }
         }
 
-        // Full-Screen Milestone Confetti Overlay (non-blocking)
-        FullScreenConfettiOverlay(triggerKey = confettiTrigger)
+        // Full-Screen Celebratory Confetti Overlay
+        FullScreenConfettiOverlay(
+            triggerKey = confettiTrigger,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
+/**
+ * Crisp 1-row icon action tile: colorful circular icon + 1 short label ONLY (zero subtitles).
+ */
 @Composable
-private fun RescueModeNudgeBanner(
-    isDarkTheme: Boolean,
-    onActionClick: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (isDarkTheme) QuickMoveCoralDarkSoft else Color(0xFFFFFBEB),
-        border = BorderStroke(1.dp, ProgressMid.copy(alpha = 0.35f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .bounceClick { onActionClick() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = AppIcons.Bolt,
-                contentDescription = null,
-                tint = ProgressMid,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "Busy day? Keep momentum alive with a 60s Quick Move.",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(6.dp))
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Dismiss nudge",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BentoActionTile(
-    title: String,
-    subtitle: String,
+private fun CompactActionTile(
+    label: String,
     icon: ImageVector,
     accentColor: Color,
-    containerColor: Color,
-    badgeText: String? = null,
+    iconContainer: Color,
+    badgeCount: Int = 0,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
-        modifier = modifier.bounceClick { onClick() }
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier.bounceClick(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 11.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.16f)),
+                    shape = CircleShape,
+                    color = iconContainer,
                     modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = null,
+                            contentDescription = label,
                             tint = accentColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
 
-                if (badgeText != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
-                    ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Column {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            }
+
+            if (badgeCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = accentColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(18.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (badgeCount > 9) "9+" else "$badgeCount",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp).withTabularNumbers(),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun UnifiedUpNextCard(
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
-    totalTasks: Int,
-    pendingTasks: List<TaskEntity>,
-    totalHabits: Int,
-    pendingHabits: List<HabitUiItem>,
-    onToggleTask: (TaskEntity) -> Unit,
-    onToggleHabit: (HabitUiItem) -> Unit,
-    onOpenPlanner: () -> Unit
+private fun MiniSegmentTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}
+
+/**
+ * Airy Finch-style standalone Task card: Tinted Icon Circle + Short Title + Reward Chip + Check Square.
+ */
+@Composable
+private fun FinchStyleTaskRow(
+    task: TaskEntity,
+    isDarkTheme: Boolean,
+    onToggle: () -> Unit
+) {
+    val (periodIcon, periodTint, periodBg) = when (task.timeOfDay) {
+        TimeOfDay.MORNING -> Triple(AppIcons.Morning, MascotOrange, if (isDarkTheme) Color(0xFF3A2411) else Color(0xFFFFF3E6))
+        TimeOfDay.AFTERNOON -> Triple(AppIcons.Afternoon, Color(0xFF0284C7), if (isDarkTheme) Color(0xFF102A3A) else Color(0xFFE0F2FE))
+        TimeOfDay.EVENING -> Triple(AppIcons.Evening, AiIndigo, if (isDarkTheme) AiIndigoDarkSoft else AiIndigoSoft)
+        null -> Triple(AppIcons.Schedule, MaterialTheme.colorScheme.primary, if (isDarkTheme) AiIndigoDarkSoft else AiIndigoSoft)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Header + Inline Segmented Pill Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Up Next",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        val tabs = listOf(
-                            "Schedule (${pendingTasks.size})",
-                            "Habits (${pendingHabits.size})"
-                        )
-                        tabs.forEachIndexed { index, label ->
-                            val isSelected = selectedTab == index
-                            Surface(
-                                onClick = { onSelectTab(index) },
-                                shape = RoundedCornerShape(9.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Active Tab Content (at most 2 upcoming items)
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                label = "upNextTabContent"
-            ) { tab ->
-                if (tab == 0) {
-                    when {
-                        totalTasks == 0 -> UpNextMicroState(
-                            icon = AppIcons.Schedule,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            message = "No tasks scheduled yet. Plan your day in Planner."
-                        )
-                        pendingTasks.isEmpty() -> UpNextMicroState(
-                            icon = AppIcons.Done,
-                            tint = ProgressHigh,
-                            message = "All scheduled tasks completed for today!"
-                        )
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pendingTasks.take(2).forEach { task ->
-                                CompactTaskSummaryRow(
-                                    task = task,
-                                    onToggle = { onToggleTask(task) }
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    when {
-                        totalHabits == 0 -> UpNextMicroState(
-                            icon = AppIcons.Habits,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            message = "No habits tracked yet. Create a recurring habit."
-                        )
-                        pendingHabits.isEmpty() -> UpNextMicroState(
-                            icon = AppIcons.Streak,
-                            tint = ProgressHigh,
-                            message = "All core habits checked off today!"
-                        )
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pendingHabits.take(2).forEach { item ->
-                                CompactHabitSummaryRow(
-                                    item = item,
-                                    onToggle = { onToggleHabit(item) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-
-            Spacer(Modifier.height(10.dp))
-
-            // Clean Footer Link
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenPlanner() },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Open Full Planner",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpNextMicroState(
-    icon: ImageVector,
-    tint: Color,
-    message: String
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .bounceClick(onClick = onToggle)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = periodBg,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = periodIcon,
+                        contentDescription = null,
+                        tint = periodTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
             Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = task.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (!task.isCompleted) {
+                Spacer(Modifier.width(8.dp))
+                CoinRewardChip(
+                    amount = CoinRewardEngine.TASK_COMPLETE,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            AnimatedCompletionCheck(
+                checked = task.isCompleted,
+                onToggle = { onToggle() },
+                size = 28.dp,
+                shape = RoundedCornerShape(9.dp),
+                checkedColor = ProgressHigh
             )
         }
     }
 }
 
+/**
+ * Airy Finch-style standalone Habit card: Tinted Icon Circle + Short Name + Streak/Reward Chip + Check Square.
+ */
 @Composable
-private fun SlimJournalQuickBar(
-    onOpenJournal: () -> Unit
+private fun FinchStyleHabitRow(
+    item: HabitUiItem,
+    isDarkTheme: Boolean,
+    onToggle: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -784,207 +722,180 @@ private fun SlimJournalQuickBar(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .bounceClick { onOpenJournal() }
+            .bounceClick(onClick = onToggle)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = AppIcons.Journal,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "Log today's win...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            Spacer(Modifier.width(8.dp))
-
-            // Compact Voice Mic Icon Button
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier
-                    .size(34.dp)
-                    .bounceClick { onOpenJournal() }
+                color = if (isDarkTheme) Color(0xFF143123) else Color(0xFFDCFCE7),
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = AppIcons.Mic,
-                        contentDescription = "Voice Effort Entry",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(17.dp)
+                        imageVector = AppIcons.Habits,
+                        contentDescription = null,
+                        tint = ProgressHigh,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.width(6.dp))
-
-            // Compact Write Icon Button
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .size(34.dp)
-                    .bounceClick { onOpenJournal() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = AppIcons.Action,
-                        contentDescription = "Write Effort Entry",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactTaskSummaryRow(
-    task: TaskEntity,
-    onToggle: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onToggle() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AnimatedCompletionCheck(
-                checked = task.isCompleted,
-                onToggle = onToggle,
-                size = 24.dp,
-                checkedColor = MaterialTheme.colorScheme.primary
-            )
-
-            Spacer(Modifier.width(6.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
-                    color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                )
-                task.timeOfDay?.let { tod ->
-                    val (todIcon, todLabel) = when (tod) {
-                        TimeOfDay.MORNING -> AppIcons.Morning to "Morning"
-                        TimeOfDay.AFTERNOON -> AppIcons.Afternoon to "Afternoon"
-                        TimeOfDay.EVENING -> AppIcons.Evening to "Evening"
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = todIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = todLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactHabitSummaryRow(
-    item: HabitUiItem,
-    onToggle: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onToggle() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AnimatedCompletionCheck(
-                checked = item.completedToday,
-                onToggle = onToggle,
-                size = 24.dp,
-                checkedColor = ProgressHigh
-            )
-
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.habit.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (item.completedToday) TextDecoration.LineThrough else null,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    item.habit.cue?.let { cue ->
-                        Icon(
-                            imageVector = AppIcons.Reminder,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = "$cue  ",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (item.currentStreak > 0) {
+                if (item.currentStreak > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = AppIcons.Streak,
                             contentDescription = null,
-                            tint = ProgressMid,
-                            modifier = Modifier.size(10.dp)
+                            tint = MascotOrange,
+                            modifier = Modifier.size(12.dp)
                         )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.width(3.dp))
                         Text(
-                            text = "${item.currentStreak}d streak",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = ProgressMid,
-                            fontWeight = FontWeight.Bold
+                            text = "${item.currentStreak}d",
+                            style = MaterialTheme.typography.labelSmall.withTabularNumbers(),
+                            fontWeight = FontWeight.Bold,
+                            color = MascotOrange
                         )
                     }
                 }
+            }
+
+            if (!item.completedToday) {
+                Spacer(Modifier.width(8.dp))
+                CoinRewardChip(
+                    amount = CoinRewardEngine.HABIT_COMPLETE,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            AnimatedCompletionCheck(
+                checked = item.completedToday,
+                onToggle = { onToggle() },
+                size = 28.dp,
+                shape = RoundedCornerShape(9.dp),
+                checkedColor = ProgressHigh
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactEmptyRow(
+    message: String,
+    isSuccess: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .bounceClick(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = if (isSuccess) AppIcons.Done else AppIcons.Schedule,
+                contentDescription = null,
+                tint = if (isSuccess) ProgressHigh else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (isSuccess) ProgressHigh else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun RescueModeSlimPill(
+    isDarkTheme: Boolean,
+    onActionClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isDarkTheme) QuickMoveCoralDarkSoft else QuickMoveCoralSoft,
+        border = BorderStroke(1.dp, QuickMoveCoral.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = AppIcons.Fitness,
+                contentDescription = null,
+                tint = QuickMoveCoral,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = strings.rescuePrompt,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = QuickMoveCoral,
+                modifier = Modifier.bounceClick(onClick = onActionClick)
+            ) {
+                Text(
+                    text = strings.rescueMoveCta,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = strings.close,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp)
+                )
             }
         }
     }

@@ -41,6 +41,7 @@ import com.nguyenbaolong.myapplication.core.ui.EffortMascot
 import com.nguyenbaolong.myapplication.core.ui.MascotMood
 import com.nguyenbaolong.myapplication.feature.journal.data.local.ActivityCategory
 import com.nguyenbaolong.myapplication.feature.today.presentation.getCompanionStage
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 import java.io.File
@@ -64,6 +65,7 @@ fun ActivitySummaryModal(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var selectedMode by remember { mutableStateOf(SummaryCardMode.DAILY_RECEIPT) }
     var isExporting by remember { mutableStateOf(false) }
 
@@ -98,7 +100,7 @@ fun ActivitySummaryModal(
                     }
 
                     Text(
-                        text = "Shareable Effort Card",
+                        text = strings.shareCard,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -124,6 +126,11 @@ fun ActivitySummaryModal(
                     ) {
                         SummaryCardMode.entries.forEach { mode ->
                             val isSelected = selectedMode == mode
+                            val modeLabel = when (mode) {
+                                SummaryCardMode.WEEKLY -> strings.filterWeek
+                                SummaryCardMode.MONTHLY -> strings.filterAll
+                                SummaryCardMode.DAILY_RECEIPT -> strings.dailyReceipt
+                            }
                             Surface(
                                 onClick = { selectedMode = mode },
                                 shape = RoundedCornerShape(9.dp),
@@ -135,7 +142,7 @@ fun ActivitySummaryModal(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = mode.label,
+                                        text = modeLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

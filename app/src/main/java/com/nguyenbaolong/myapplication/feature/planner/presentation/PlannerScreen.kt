@@ -20,6 +20,7 @@ import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewM
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskScreen
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 
 /**
  * Editorial Planner Screen providing a clean 2-row header (Focus & AI Plan quick pills +
@@ -37,6 +38,7 @@ fun PlannerScreen(
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var showAiSheet by remember { mutableStateOf(false) }
     var showFocusSheet by remember { mutableStateOf(false) }
+    val strings = LocalAppStrings.current
 
     // Update tab if initialTab changes externally
     LaunchedEffect(initialTab) {
@@ -57,7 +59,7 @@ fun PlannerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Planner",
+                text = strings.plannerTitle,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -81,13 +83,13 @@ fun PlannerScreen(
                     ) {
                         Icon(
                             imageVector = AppIcons.Reminder,
-                            contentDescription = "Open Focus Sprint",
+                            contentDescription = strings.focus,
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "Focus",
+                            text = strings.focus,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -110,13 +112,13 @@ fun PlannerScreen(
                     ) {
                         Icon(
                             imageVector = AppIcons.Sparkle,
-                            contentDescription = "Open AI Planner",
+                            contentDescription = strings.aiPlan,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "AI Plan",
+                            text = strings.aiPlan,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -144,8 +146,8 @@ fun PlannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val tabs = listOf(
-                    AppIcons.Schedule to "Daily Schedule",
-                    AppIcons.Habits to "Core Habits"
+                    AppIcons.Schedule to strings.dailySchedule,
+                    AppIcons.Habits to strings.coreHabits
                 )
                 tabs.forEachIndexed { index, (icon, title) ->
                     val isSelected = selectedTab == index
@@ -186,7 +188,7 @@ fun PlannerScreen(
         // Active Segment Screen
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
-                0 -> TaskScreen(viewModel = taskViewModel)
+                0 -> TaskScreen(viewModel = taskViewModel, settingsManager = settingsManager)
                 1 -> HabitScreen(viewModel = habitViewModel, settingsManager = settingsManager)
             }
         }

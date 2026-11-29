@@ -40,6 +40,7 @@ import java.time.LocalDate
 @Composable
 fun StatsScreen(viewModel: StatsViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalAppStrings.current
     var selectedFilterIndex by remember { mutableIntStateOf(1) } // 0: Today, 1: This week, 2: This month
     var showSummaryModal by remember { mutableStateOf(false) }
 
@@ -77,27 +78,18 @@ fun StatsScreen(viewModel: StatsViewModel) {
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Clean Editorial Header
+                // 1. Clean Minimal Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "ANALYTICS & INSIGHTS",
-                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Progress & Analytics",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
+                    Text(
+                        text = strings.statsTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -112,13 +104,13 @@ fun StatsScreen(viewModel: StatsViewModel) {
                         ) {
                             Icon(
                                 imageVector = AppIcons.Receipt,
-                                contentDescription = "Share Card or Receipt",
+                                contentDescription = strings.shareCard,
                                 tint = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Share Card",
+                                text = strings.shareCard,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.surface
@@ -128,7 +120,7 @@ fun StatsScreen(viewModel: StatsViewModel) {
                 }
 
                 // 2. Period Segmented Filter
-                val filterOptions = listOf("Today", "This week", "This month")
+                val filterOptions = listOf(strings.filterToday, strings.filterWeek, strings.filterAll)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -231,7 +223,7 @@ fun StatsScreen(viewModel: StatsViewModel) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Task Completion",
+                                    text = strings.taskCompletion,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

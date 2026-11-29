@@ -1,6 +1,7 @@
 package com.nguyenbaolong.myapplication.feature.task.presentation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,20 +23,36 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
+import com.nguyenbaolong.myapplication.core.ui.CoinRewardChip
 import com.nguyenbaolong.myapplication.core.ui.MascotMood
 import com.nguyenbaolong.myapplication.core.ui.ShimmerProgressBar
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
+import com.nguyenbaolong.myapplication.core.utils.DateUtils
 import com.nguyenbaolong.myapplication.core.utils.TimeOfDay
+import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
+import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
+import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.data.local.TaskEntity
+import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.progressColorFor
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 
 @Composable
 fun TaskScreen(
     viewModel: TaskViewModel,
+    settingsManager: SettingsManager? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalAppStrings.current
+    val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
+        ?: remember { mutableStateOf(null) })
+    val isDarkTheme = when (appSettings?.themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        else -> isSystemInDarkTheme()
+    }
+    val effectiveDate = DateUtils.getEffectiveDate(startOfDayHour = appSettings?.startOfDayHour ?: 5)
     var showAddSheet by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
 
@@ -70,9 +87,9 @@ fun TaskScreen(
                         ) {
                             val grouped = tasks.groupBy { it.timeOfDay }
                             val periods = listOf(
-                                Triple(TimeOfDay.MORNING, "Morning", AppIcons.Morning),
-                                Triple(TimeOfDay.AFTERNOON, "Afternoon", AppIcons.Afternoon),
-                                Triple(TimeOfDay.EVENING, "Evening", AppIcons.Evening)
+                                Triple(TimeOfDay.MORNING, strings.morning, AppIcons.Morning),
+                                Triple(TimeOfDay.AFTERNOON, strings.afternoon, AppIcons.Afternoon),
+                                Triple(TimeOfDay.EVENING, strings.evening, AppIcons.Evening)
                             )
 
                             periods.forEach { (tod, label, icon) ->
@@ -101,7 +118,20 @@ fun TaskScreen(
                                     items(group, key = { it.id }) { task ->
                                         ModernTaskCard(
                                             task = task,
-                                            onToggle = { viewModel.toggleComplete(task) },
+                                            isDarkTheme = isDarkTheme,
+                                            onToggle = {
+                                                val willComplete = !task.isCompleted
+                                                viewModel.toggleComplete(task)
+                                                if (willComplete) {
+                                                    settingsManager?.addCompanionXp(10)
+                                                    settingsManager?.awardCoinsOnce(
+                                                        rewardKey = CoinRewardEngine.taskRewardKey(task.id),
+                                                        amount = CoinRewardEngine.TASK_COMPLETE,
+                                                        reason = strings.coinTaskDone,
+                                                        effectiveDate = effectiveDate
+                                                    )
+                                                }
+                                            },
                                             onEdit = { editingTask = task },
                                             onDelete = { viewModel.deleteTask(task) }
                                         )
@@ -134,7 +164,20 @@ fun TaskScreen(
                                 items(unscheduled, key = { it.id }) { task ->
                                     ModernTaskCard(
                                         task = task,
-                                        onToggle = { viewModel.toggleComplete(task) },
+                                        isDarkTheme = isDarkTheme,
+                                        onToggle = {
+                                            val willComplete = !task.isCompleted
+                                            viewModel.toggleComplete(task)
+                                            if (willComplete) {
+                                                settingsManager?.addCompanionXp(10)
+                                                settingsManager?.awardCoinsOnce(
+                                                    rewardKey = CoinRewardEngine.taskRewardKey(task.id),
+                                                    amount = CoinRewardEngine.TASK_COMPLETE,
+                                                    reason = strings.coinTaskDone,
+                                                    effectiveDate = effectiveDate
+                                                )
+                                            }
+                                        },
                                         onEdit = { editingTask = task },
                                         onDelete = { viewModel.deleteTask(task) }
                                     )
@@ -247,6 +290,7 @@ private fun ModernProgressCard(tasks: List<TaskEntity>) {
 @Composable
 private fun ModernTaskCard(
     task: TaskEntity,
+    isDarkTheme: Boolean = false,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -300,6 +344,14 @@ private fun ModernTaskCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            if (!task.isCompleted) {
+                Spacer(modifier = Modifier.width(6.dp))
+                CoinRewardChip(
+                    amount = CoinRewardEngine.TASK_COMPLETE,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -347,6 +399,7 @@ private fun ModernTaskCard(
 
 @Composable
 private fun ModernEmptyState(onAddTask: () -> Unit) {
+    val strings = LocalAppStrings.current
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -358,7 +411,7 @@ private fun ModernEmptyState(onAddTask: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             EffortMascot(
@@ -370,18 +423,12 @@ private fun ModernEmptyState(onAddTask: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Your schedule is clear",
-                style = MaterialTheme.typography.titleMedium,
+                text = strings.noTasksYetTapPlus,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Plan a few focused tasks by morning, afternoon, or evening.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.onSurface,
@@ -401,7 +448,7 @@ private fun ModernEmptyState(onAddTask: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Add First Task",
+                        text = strings.addFirstTask,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.surface
@@ -418,10 +465,11 @@ fun TimeOfDaySelector(
     onSelect: (TimeOfDay?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val options = listOf(
-        Triple(TimeOfDay.MORNING, "Morning", AppIcons.Morning),
-        Triple(TimeOfDay.AFTERNOON, "Afternoon", AppIcons.Afternoon),
-        Triple(TimeOfDay.EVENING, "Evening", AppIcons.Evening)
+        Triple(TimeOfDay.MORNING, strings.morning, AppIcons.Morning),
+        Triple(TimeOfDay.AFTERNOON, strings.afternoon, AppIcons.Afternoon),
+        Triple(TimeOfDay.EVENING, strings.evening, AppIcons.Evening)
     )
 
     Row(
