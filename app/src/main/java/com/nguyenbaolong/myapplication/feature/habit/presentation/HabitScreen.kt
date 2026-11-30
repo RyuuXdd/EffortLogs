@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.CoinRewardChip
@@ -54,6 +55,7 @@ fun HabitScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     val streakShields = appSettings?.streakShields ?: 1
@@ -228,6 +230,7 @@ fun HabitScreen(
                                         val willComplete = !item.completedToday
                                         viewModel.toggleToday(item.habit.id)
                                         if (willComplete) {
+                                            soundEffects.play(SoundEffect.HABIT_COMPLETE)
                                             settingsManager?.addCompanionXp(15)
                                             settingsManager?.awardCoinsOnce(
                                                 rewardKey = CoinRewardEngine.habitRewardKey(item.habit.id),

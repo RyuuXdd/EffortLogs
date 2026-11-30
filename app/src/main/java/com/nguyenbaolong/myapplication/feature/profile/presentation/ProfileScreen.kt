@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,14 +30,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.bounceClick
 import com.nguyenbaolong.myapplication.core.utils.DateUtils
+import com.nguyenbaolong.myapplication.feature.ai.data.remote.LocalChatServerConfig
+import com.nguyenbaolong.myapplication.feature.ai.presentation.localizedAiError
 import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
+import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
+import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ProgressLow
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
+import kotlin.math.abs
 import java.util.Locale
 
 /**
@@ -54,6 +62,7 @@ fun ProfileScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
 
     var showStep1Dialog by remember { mutableStateOf(false) }
     var showStep2Dialog by remember { mutableStateOf(false) }
@@ -317,6 +326,89 @@ fun ProfileScreen(
                         modifier = Modifier.padding(vertical = 14.dp)
                     )
 
+                    // Sound Effects Toggle & 3-Level Crisp Volume Selector
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SettingsRowLeading(
+                                icon = AppIcons.Sound,
+                                title = strings.soundEffectsTitle,
+                                subtitle = strings.soundEffectsSubtitle,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Switch(
+                                checked = state.settings.soundEffectsEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setSoundEffectsEnabled(enabled)
+                                    if (enabled) {
+                                        soundEffects.play(SoundEffect.TASK_COMPLETE)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+
+                        AnimatedVisibility(visible = state.settings.soundEffectsEnabled) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.height(10.dp))
+                                val volumeLevels = listOf(
+                                    SettingsManager.SOUND_VOLUME_SOFT to strings.soundLevelSoft,
+                                    SettingsManager.SOUND_VOLUME_BALANCED to strings.soundLevelBalanced,
+                                    SettingsManager.SOUND_VOLUME_CRISP to strings.soundLevelCrisp
+                                )
+                                val activeLevel = volumeLevels.minByOrNull { (vol, _) ->
+                                    abs(state.settings.soundEffectsVolume - vol)
+                                }?.first ?: SettingsManager.SOUND_VOLUME_BALANCED
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    volumeLevels.forEach { (vol, label) ->
+                                        val isSelected = activeLevel == vol
+                                        Surface(
+                                            onClick = {
+                                                viewModel.setSoundEffectsVolume(vol)
+                                                soundEffects.play(SoundEffect.COIN_EARN)
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
+                                            border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(36.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 14.dp)
+                    )
+
                     // Replay App Guide / Tutorial
                     Row(
                         modifier = Modifier
@@ -404,6 +496,162 @@ fun ProfileScreen(
                                 checkedTrackColor = MaterialTheme.colorScheme.primary
                             )
                         )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+
+                    // Local AI Server URL (for physical devices over LAN / tunnel)
+                    val defaultUrl = LocalChatServerConfig.BASE_URL.trim().trimEnd('/')
+                    val effectiveSavedUrl = state.settings.aiServerBaseUrl.trim().trimEnd('/').ifEmpty { defaultUrl }
+                    var serverUrlDraft by remember(effectiveSavedUrl) { mutableStateOf(effectiveSavedUrl) }
+                    val normalizedDraft = serverUrlDraft.trim().trimEnd('/')
+                    val hasUnsavedUrl = normalizedDraft != effectiveSavedUrl
+                    val isCustomUrlActive = state.settings.aiServerBaseUrl.isNotBlank() || normalizedDraft != defaultUrl
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsRowLeading(
+                            icon = AppIcons.Sparkle,
+                            title = strings.aiServerUrlTitle,
+                            subtitle = strings.aiServerUrlSubtitle
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = serverUrlDraft,
+                            onValueChange = { serverUrlDraft = it },
+                            placeholder = {
+                                Text(
+                                    text = strings.aiServerUrlHint,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                if (hasUnsavedUrl) {
+                                    TextButton(
+                                        onClick = { viewModel.setAiServerBaseUrl(serverUrlDraft) }
+                                    ) {
+                                        Text(
+                                            text = strings.save,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val isTesting = state.aiConnectionTestState is AiConnectionTestState.Testing
+                            Surface(
+                                onClick = {
+                                    if (!isTesting && state.settings.aiServerEnabled) {
+                                        viewModel.testAiConnection(pendingUrl = serverUrlDraft)
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (state.settings.aiServerEnabled) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (isTesting) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 1.5.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = if (isTesting) strings.aiChecking else strings.aiTestConnection,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (state.settings.aiServerEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (isCustomUrlActive) {
+                                Surface(
+                                    onClick = {
+                                        serverUrlDraft = defaultUrl
+                                        viewModel.resetAiServerBaseUrl()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Text(
+                                        text = strings.aiResetDefaultUrl,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        when (val testState = state.aiConnectionTestState) {
+                            AiConnectionTestState.Idle -> Unit
+                            AiConnectionTestState.Testing -> Unit
+                            AiConnectionTestState.Success -> {
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .background(ProgressHigh, CircleShape)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = strings.aiConnectionOk,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ProgressHigh
+                                    )
+                                }
+                            }
+                            is AiConnectionTestState.Error -> {
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .background(ProgressLow, CircleShape)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = localizedAiError(
+                                            kind = testState.kind,
+                                            retryAfterSeconds = null,
+                                            strings = strings
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ProgressLow
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

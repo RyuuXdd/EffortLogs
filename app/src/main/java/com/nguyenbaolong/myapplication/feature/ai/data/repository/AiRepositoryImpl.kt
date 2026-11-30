@@ -27,7 +27,12 @@ class AiRepositoryImpl(
 ) : AiRepository {
 
     private val registerMutex = Mutex()
-    private val normalizedBaseUrl: String = serverBaseUrl.trim().trimEnd('/')
+    private val defaultNormalizedBaseUrl: String = serverBaseUrl.trim().trimEnd('/')
+
+    private fun resolveBaseUrl(): String {
+        val custom = settingsManager.settings.value.aiServerBaseUrl.trim().trimEnd('/')
+        return custom.ifEmpty { defaultNormalizedBaseUrl }
+    }
 
     companion object {
         const val MAX_MSG_CHARS = 2000
@@ -40,8 +45,9 @@ class AiRepositoryImpl(
         if (!settings.aiServerEnabled) {
             return Result.failure(AiException(AiErrorKind.DISABLED))
         }
+        val activeBaseUrl = resolveBaseUrl()
         return runCatchingExceptCancellation {
-            client.checkHealth(normalizedBaseUrl)
+            client.checkHealth(activeBaseUrl)
         }
     }
 
@@ -50,8 +56,9 @@ class AiRepositoryImpl(
         if (!settings.aiServerEnabled) {
             return Result.failure(AiException(AiErrorKind.DISABLED))
         }
+        val activeBaseUrl = resolveBaseUrl()
         return runCatchingExceptCancellation {
-            ensureToken(forceRefresh = forceRefresh)
+            ensureToken(baseUrl = activeBaseUrl, forceRefresh = forceRefresh)
         }
     }
 
@@ -69,15 +76,16 @@ class AiRepositoryImpl(
             return Result.failure(AiException(AiErrorKind.EMPTY_MESSAGE))
         }
 
+        val activeBaseUrl = resolveBaseUrl()
         val payload = buildPayload(cleanedMessage, history, persona)
         return runCatchingExceptCancellation {
-            val token = ensureToken(forceRefresh = false)
+            val token = ensureToken(baseUrl = activeBaseUrl, forceRefresh = false)
             try {
-                client.chat(normalizedBaseUrl, token, payload)
+                client.chat(activeBaseUrl, token, payload)
             } catch (e: AiException) {
                 if (e.kind == AiErrorKind.UNAUTHORIZED) {
-                    val refreshedToken = ensureToken(forceRefresh = true)
-                    client.chat(normalizedBaseUrl, refreshedToken, payload)
+                    val refreshedToken = ensureToken(baseUrl = activeBaseUrl, forceRefresh = true)
+                    client.chat(activeBaseUrl, refreshedToken, payload)
                 } else {
                     throw e
                 }
@@ -99,15 +107,16 @@ class AiRepositoryImpl(
             throw AiException(AiErrorKind.EMPTY_MESSAGE)
         }
 
+        val activeBaseUrl = resolveBaseUrl()
         val payload = buildPayload(cleanedMessage, history, persona)
-        var token = ensureToken(forceRefresh = false)
+        var token = ensureToken(baseUrl = activeBaseUrl, forceRefresh = false)
         var refreshed = false
         var busyAttempts = 0
 
         while (true) {
             var emittedAnyToken = false
             try {
-                client.chatStream(normalizedBaseUrl, token, payload).collect { chunk ->
+                client.chatStream(activeBaseUrl, token, payload).collect { chunk ->
                     emittedAnyToken = true
                     emit(chunk)
                 }
@@ -116,7 +125,7 @@ class AiRepositoryImpl(
                 when {
                     e.kind == AiErrorKind.UNAUTHORIZED && !emittedAnyToken && !refreshed -> {
                         refreshed = true
-                        token = ensureToken(forceRefresh = true)
+                        token = ensureToken(baseUrl = activeBaseUrl, forceRefresh = true)
                     }
                     // Server may still be finishing the request that was just stopped.
                     e.kind == AiErrorKind.SERVER_BUSY && !emittedAnyToken && busyAttempts < MAX_BUSY_RETRIES -> {
@@ -129,9 +138,9 @@ class AiRepositoryImpl(
         }
     }
 
-    private suspend fun ensureToken(forceRefresh: Boolean): String = registerMutex.withLock {
+    private suspend fun ensureToken(baseUrl: String, forceRefresh: Boolean): String = registerMutex.withLock {
         val current = settingsManager.settings.value
-        val sameServer = current.aiTokenServerUrl == normalizedBaseUrl
+        val sameServer = current.aiTokenServerUrl == baseUrl
         if (!forceRefresh && sameServer && current.aiDeviceToken.isNotBlank()) {
             return@withLock current.aiDeviceToken
         }
@@ -139,10 +148,10 @@ class AiRepositoryImpl(
             settingsManager.clearAiDeviceToken()
         }
         val newToken = client.register(
-            baseUrl = normalizedBaseUrl,
+            baseUrl = baseUrl,
             appKey = appKey
         )
-        settingsManager.setAiDeviceToken(newToken, normalizedBaseUrl)
+        settingsManager.setAiDeviceToken(newToken, baseUrl)
         newToken
     }
 

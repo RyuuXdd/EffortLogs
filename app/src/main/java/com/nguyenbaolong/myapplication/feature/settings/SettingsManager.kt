@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
+import com.nguyenbaolong.myapplication.feature.ai.data.remote.LocalChatServerConfig
 import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEvent
 import com.nguyenbaolong.myapplication.feature.shop.domain.CosmeticItem
@@ -64,9 +65,12 @@ data class AppSettings(
     val equippedLoadout: MascotLoadout = MascotLoadout.Default,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val aiServerEnabled: Boolean = true,
+    val aiServerBaseUrl: String = "",
     val aiDeviceToken: String = "",
     val aiTokenServerUrl: String = "",
-    val aiShareContextEnabled: Boolean = false
+    val aiShareContextEnabled: Boolean = false,
+    val soundEffectsEnabled: Boolean = true,
+    val soundEffectsVolume: Float = SettingsManager.SOUND_VOLUME_BALANCED
 )
 
 class SettingsManager internal constructor(
@@ -87,6 +91,11 @@ class SettingsManager internal constructor(
     companion object {
         const val MAX_STREAK_SHIELDS = 3
         const val XP_PER_STREAK_SHIELD = 150
+        const val SOUND_VOLUME_SOFT = 0.35f
+        const val SOUND_VOLUME_BALANCED = 0.70f
+        const val SOUND_VOLUME_CRISP = 1.0f
+        const val MIN_SOUND_VOLUME = 0.10f
+        const val MAX_SOUND_VOLUME = 1.0f
     }
 
     private fun loadSettings(): AppSettings {
@@ -128,9 +137,13 @@ class SettingsManager internal constructor(
             ),
             appLanguage = AppLanguage.fromName(prefs.getString("app_language", AppLanguage.SYSTEM.name)),
             aiServerEnabled = prefs.getBoolean("ai_server_enabled", true),
+            aiServerBaseUrl = prefs.getString("ai_server_base_url", "") ?: "",
             aiDeviceToken = prefs.getString("ai_device_token", "") ?: "",
             aiTokenServerUrl = prefs.getString("ai_token_server_url", "") ?: "",
-            aiShareContextEnabled = prefs.getBoolean("ai_share_context_enabled", false)
+            aiShareContextEnabled = prefs.getBoolean("ai_share_context_enabled", false),
+            soundEffectsEnabled = prefs.getBoolean("sound_effects_enabled", true),
+            soundEffectsVolume = prefs.getFloat("sound_effects_volume", SOUND_VOLUME_BALANCED)
+                .coerceIn(MIN_SOUND_VOLUME, MAX_SOUND_VOLUME)
         )
     }
 
@@ -234,6 +247,17 @@ class SettingsManager internal constructor(
         _settings.value = _settings.value.copy(reduceMotion = enabled)
     }
 
+    fun setSoundEffectsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("sound_effects_enabled", enabled).apply()
+        _settings.value = _settings.value.copy(soundEffectsEnabled = enabled)
+    }
+
+    fun setSoundEffectsVolume(volume: Float) {
+        val clamped = volume.coerceIn(MIN_SOUND_VOLUME, MAX_SOUND_VOLUME)
+        prefs.edit().putFloat("sound_effects_volume", clamped).apply()
+        _settings.value = _settings.value.copy(soundEffectsVolume = clamped)
+    }
+
     fun setAppLanguage(language: AppLanguage) {
         prefs.edit().putString("app_language", language.name).apply()
         _settings.value = _settings.value.copy(appLanguage = language)
@@ -242,6 +266,44 @@ class SettingsManager internal constructor(
     fun setAiServerEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("ai_server_enabled", enabled).apply()
         _settings.value = _settings.value.copy(aiServerEnabled = enabled)
+    }
+
+    /**
+     * Persists a custom Local AI server base URL (e.g., PC LAN IP on physical phones).
+     * Blank or matching [LocalChatServerConfig.BASE_URL] resets back to the default override ("").
+     * Automatically clears the cached device token whenever the target server URL changes.
+     */
+    fun setAiServerBaseUrl(rawUrl: String) {
+        val defaultNormalized = LocalChatServerConfig.BASE_URL.trim().trimEnd('/')
+        val trimmed = rawUrl.trim().trimEnd('/')
+        val persisted = if (trimmed.isEmpty() || trimmed == defaultNormalized) "" else trimmed
+        val effectiveUrl = persisted.ifEmpty { defaultNormalized }
+        val current = _settings.value
+        val shouldClearToken = current.aiDeviceToken.isNotBlank() &&
+            current.aiTokenServerUrl != effectiveUrl
+
+        val editor = prefs.edit().putString("ai_server_base_url", persisted)
+        if (shouldClearToken) {
+            editor.remove("ai_device_token").remove("ai_token_server_url")
+        }
+        editor.apply()
+
+        _settings.value = current.copy(
+            aiServerBaseUrl = persisted,
+            aiDeviceToken = if (shouldClearToken) "" else current.aiDeviceToken,
+            aiTokenServerUrl = if (shouldClearToken) "" else current.aiTokenServerUrl
+        )
+    }
+
+    fun resetAiServerBaseUrl() {
+        setAiServerBaseUrl("")
+    }
+
+    fun getEffectiveAiServerUrl(): String {
+        return _settings.value.aiServerBaseUrl
+            .trim()
+            .trimEnd('/')
+            .ifEmpty { LocalChatServerConfig.BASE_URL.trim().trimEnd('/') }
     }
 
     fun setAiDeviceToken(token: String, serverUrl: String = "") {

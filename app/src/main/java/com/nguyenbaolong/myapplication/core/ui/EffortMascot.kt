@@ -56,11 +56,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.feature.shop.domain.MascotCatalog
 import com.nguyenbaolong.myapplication.feature.shop.domain.MascotLoadout
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
 import com.nguyenbaolong.myapplication.ui.theme.LocalMascotLoadout
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.MascotBeak
 import com.nguyenbaolong.myapplication.ui.theme.MascotBlush
 import com.nguyenbaolong.myapplication.ui.theme.MascotCream
@@ -120,6 +122,7 @@ fun EffortMascot(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptic = LocalHapticFeedback.current
+    val soundEffects = LocalSoundEffects.current
     val clampedStage = stageNumber.coerceIn(1, 4)
 
     // Interactive Tap-to-Cheer state
@@ -279,6 +282,7 @@ fun EffortMascot(
                             indication = null
                         ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            soundEffects.play(SoundEffect.EFFY_CHEER)
                             tapCount++
                             onTap?.invoke()
                         }

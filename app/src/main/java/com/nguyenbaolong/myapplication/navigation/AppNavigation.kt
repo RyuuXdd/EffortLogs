@@ -38,6 +38,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.di.AppContainer
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.CoinRewardNotificationHost
@@ -62,6 +63,7 @@ import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModelFa
 import com.nguyenbaolong.myapplication.feature.today.presentation.TodayScreen
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     data object Today : Screen("today", "Today", Icons.Default.Home)
@@ -105,7 +107,8 @@ fun AppNavigation(
             container.taskRepository,
             container.habitRepository,
             container.journalRepository,
-            container.settingsManager
+            container.settingsManager,
+            container.aiRepository
         )
     )
     val aiCoachViewModel: AiCoachViewModel = viewModel(
@@ -276,6 +279,7 @@ private fun FloatingBottomNavDock(
     val haptic = LocalHapticFeedback.current
     val reduceMotion = LocalReduceMotion.current
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
 
     Surface(
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
@@ -332,6 +336,7 @@ private fun FloatingBottomNavDock(
                         ) {
                             if (!isSelected) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                soundEffects.play(SoundEffect.SOFT_TAP, volumeScale = 0.75f)
                                 onSelect(screen)
                             }
                         }

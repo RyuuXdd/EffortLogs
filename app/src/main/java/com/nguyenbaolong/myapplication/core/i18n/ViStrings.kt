@@ -171,6 +171,11 @@ val ViStrings = AppStrings(
     speechLanguageSubtitle = "Tiếng Việt (vi-VN) • Trên máy",
     reduceAnimationsTitle = "Giảm chuyển động",
     reduceAnimationsSubtitle = "Hiệu ứng nhẹ nhàng, tiết kiệm pin",
+    soundEffectsTitle = "Hiệu ứng âm thanh",
+    soundEffectsSubtitle = "Âm thanh êm dịu (tự tắt khi máy im lặng)",
+    soundLevelSoft = "Nhẹ",
+    soundLevelBalanced = "Vừa",
+    soundLevelCrisp = "Rõ",
     replayGuideTitle = "Hướng dẫn app",
     replayGuideSubtitle = "Xem lại giới thiệu nhanh",
     replayAction = "Xem lại",
@@ -219,6 +224,36 @@ val ViStrings = AppStrings(
     aiGenerate = "Tạo kế hoạch",
     aiPromptPlaceholder = "Bạn muốn lập kế hoạch gì? (VD: chạy 5km, học Kotlin)",
     aiFallbackNotice = "AI tạm thời ngoại tuyến — đang dùng gợi ý trên máy",
+    aiStopAndOffline = "Dừng • Gợi ý nhanh",
+    aiProposalPlanLabel = "KẾ HOẠCH GỢI Ý",
+    aiSelectedCountFormat = { selected, total -> "Đã chọn $selected/$total" },
+    aiQuickIdeas = listOf(
+        "Chạy bộ 5km" to "Luyện chạy bộ 5km cho người mới",
+        "Học Kotlin" to "Học Kotlin và làm ứng dụng mỗi ngày",
+        "Ngủ ngon hơn" to "Cải thiện giấc ngủ và giảm căng thẳng",
+        "Tập trung sâu" to "Phiên tập trung sâu hoàn thành dự án"
+    ),
+    aiItemTypeTask = "Công việc",
+    aiItemTypeHabit = "Thói quen",
+    aiDailyLabel = "Hằng ngày",
+    aiDayShortLabels = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN"),
+    aiAddedToastFormat = { tasks, habits ->
+        buildString {
+            append("Đã thêm ")
+            if (tasks > 0) append("$tasks việc")
+            if (tasks > 0 && habits > 0) append(" & ")
+            if (habits > 0) append("$habits thói quen")
+            append(" vào Kế hoạch")
+        }
+    },
+    aiTurnIntoPlan = "Tạo kế hoạch",
+    aiCoachPlanTitle = "Kế hoạch từ Trợ lý AI",
+    aiServerUrlTitle = "Địa chỉ máy chủ AI",
+    aiServerUrlSubtitle = "Dùng IP LAN máy tính khi chạy trên điện thoại",
+    aiServerUrlHint = "http://192.168.1.x:8000",
+    aiTestConnection = "Kiểm tra kết nối",
+    aiResetDefaultUrl = "Mặc định",
+    aiConnectionOk = "Kết nối thành công",
     sectionAiAssistant = "TRỢ LÝ AI",
     aiEnableTitle = "Bật Trợ lý AI",
     aiEnableSubtitle = "Dùng Trợ lý AI trò chuyện và gợi ý lịch thông minh",

@@ -5,6 +5,7 @@ import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.i18n.resolveEffectiveLanguage
 import com.nguyenbaolong.myapplication.core.i18n.toSpeechLocaleTag
 import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
+import com.nguyenbaolong.myapplication.feature.ai.data.remote.LocalChatServerConfig
 import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
 import com.nguyenbaolong.myapplication.feature.shop.domain.MascotCatalog
 import com.nguyenbaolong.myapplication.feature.shop.domain.MascotLoadout
@@ -325,7 +326,72 @@ class SettingsManagerTest {
         assertTrue(wiped.aiServerEnabled)
         assertEquals("", wiped.aiDeviceToken)
         assertEquals("", wiped.aiTokenServerUrl)
+        assertEquals("", wiped.aiServerBaseUrl)
         assertFalse(wiped.aiShareContextEnabled)
+    }
+
+    @Test
+    fun customAiServerBaseUrlPersistsInvalidatesTokenAndResetsToDefault() {
+        val prefs = InMemorySharedPreferences()
+        val manager = SettingsManager(prefs)
+        val defaultUrl = LocalChatServerConfig.BASE_URL.trim().trimEnd('/')
+
+        assertEquals("", manager.settings.value.aiServerBaseUrl)
+        assertEquals(defaultUrl, manager.getEffectiveAiServerUrl())
+
+        // Token bound to default server
+        manager.setAiDeviceToken("tok.emu", defaultUrl)
+        assertEquals("tok.emu", manager.settings.value.aiDeviceToken)
+
+        // Switching to a custom LAN IP normalizes trailing slash and invalidates old token
+        manager.setAiServerBaseUrl("  http://192.168.1.42:8000/  ")
+        assertEquals("http://192.168.1.42:8000", manager.settings.value.aiServerBaseUrl)
+        assertEquals("http://192.168.1.42:8000", manager.getEffectiveAiServerUrl())
+        assertEquals("", manager.settings.value.aiDeviceToken)
+        assertEquals("", manager.settings.value.aiTokenServerUrl)
+
+        // Persists across reload
+        val reloaded = SettingsManager(prefs)
+        assertEquals("http://192.168.1.42:8000", reloaded.settings.value.aiServerBaseUrl)
+        assertEquals("http://192.168.1.42:8000", reloaded.getEffectiveAiServerUrl())
+
+        // Bind token to LAN server, then reset to default -> clears override & invalidates token
+        reloaded.setAiDeviceToken("tok.lan", "http://192.168.1.42:8000")
+        reloaded.resetAiServerBaseUrl()
+        assertEquals("", reloaded.settings.value.aiServerBaseUrl)
+        assertEquals(defaultUrl, reloaded.getEffectiveAiServerUrl())
+        assertEquals("", reloaded.settings.value.aiDeviceToken)
+        assertEquals("", SettingsManager(prefs).settings.value.aiServerBaseUrl)
+    }
+
+    @Test
+    fun soundEffectsSettingsPersistClampAndResetCleanly() {
+        val prefs = InMemorySharedPreferences()
+        val manager = SettingsManager(prefs)
+
+        assertTrue(manager.settings.value.soundEffectsEnabled)
+        assertEquals(SettingsManager.SOUND_VOLUME_BALANCED, manager.settings.value.soundEffectsVolume, 0.001f)
+
+        manager.setSoundEffectsEnabled(false)
+        manager.setSoundEffectsVolume(SettingsManager.SOUND_VOLUME_SOFT)
+        assertFalse(manager.settings.value.soundEffectsEnabled)
+        assertEquals(SettingsManager.SOUND_VOLUME_SOFT, manager.settings.value.soundEffectsVolume, 0.001f)
+
+        // Persists across reload
+        val reloaded = SettingsManager(prefs)
+        assertFalse(reloaded.settings.value.soundEffectsEnabled)
+        assertEquals(SettingsManager.SOUND_VOLUME_SOFT, reloaded.settings.value.soundEffectsVolume, 0.001f)
+
+        // Clamps out-of-range volume inputs safely
+        reloaded.setSoundEffectsVolume(5.0f)
+        assertEquals(SettingsManager.MAX_SOUND_VOLUME, reloaded.settings.value.soundEffectsVolume, 0.001f)
+        reloaded.setSoundEffectsVolume(-2.0f)
+        assertEquals(SettingsManager.MIN_SOUND_VOLUME, reloaded.settings.value.soundEffectsVolume, 0.001f)
+
+        // Reset restores defaults cleanly
+        reloaded.clearAllSettings()
+        assertTrue(reloaded.settings.value.soundEffectsEnabled)
+        assertEquals(SettingsManager.SOUND_VOLUME_BALANCED, reloaded.settings.value.soundEffectsVolume, 0.001f)
     }
 
     /** Small in-memory fake of [SharedPreferences] for deterministic JVM unit tests. */

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.CoinRewardChip
@@ -72,6 +73,7 @@ import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiItem
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitUiState
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewModel
+import com.nguyenbaolong.myapplication.feature.planner.domain.ProposalPlan
 import com.nguyenbaolong.myapplication.feature.planner.presentation.AiProposalSheet
 import com.nguyenbaolong.myapplication.feature.quickmove.presentation.QuickMoveSheet
 import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEngine
@@ -87,6 +89,7 @@ import com.nguyenbaolong.myapplication.ui.theme.AiIndigo
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoDarkSoft
 import com.nguyenbaolong.myapplication.ui.theme.AiIndigoSoft
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.QuickMoveCoral
@@ -125,6 +128,7 @@ fun TodayScreen(
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
 
     val isDarkTheme = when (appSettings?.themeMode) {
         AppThemeMode.DARK -> true
@@ -134,6 +138,7 @@ fun TodayScreen(
 
     var showAiProposalSheet by remember { mutableStateOf(false) }
     var showAiCoachSheet by remember { mutableStateOf(false) }
+    var pendingCoachPlan by remember { mutableStateOf<ProposalPlan?>(null) }
     var showQuickMoveSheet by remember { mutableStateOf(false) }
     var showFocusSprintSheet by remember { mutableStateOf(false) }
     var showShopSheet by remember { mutableStateOf(false) }
@@ -187,6 +192,7 @@ fun TodayScreen(
     LaunchedEffect(completionPercentage, totalGoals) {
         if (totalGoals > 0 && completionPercentage == 100 && previousPercentage < 100) {
             confettiTrigger++
+            soundEffects.play(SoundEffect.CELEBRATION)
             settingsManager?.awardCoinsOnce(
                 rewardKey = CoinRewardEngine.dailyAllDoneBonusKey(effectiveDate),
                 amount = CoinRewardEngine.DAILY_ALL_DONE_BONUS,
@@ -245,7 +251,10 @@ fun TodayScreen(
                         onShopClick = { showShopSheet = true },
                         onBagClick = { showBagSheet = true },
                         onAiCoachClick = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
-                        onLevelUp = { confettiTrigger++ }
+                        onLevelUp = {
+                            confettiTrigger++
+                            soundEffects.play(SoundEffect.CELEBRATION)
+                        }
                     )
                 }
 
@@ -406,6 +415,7 @@ fun TodayScreen(
                                         val willComplete = !task.isCompleted
                                         taskViewModel.toggleComplete(task)
                                         if (willComplete) {
+                                            soundEffects.play(SoundEffect.TASK_COMPLETE)
                                             settingsManager?.addCompanionXp(10)
                                             settingsManager?.awardCoinsOnce(
                                                 rewardKey = CoinRewardEngine.taskRewardKey(task.id),
@@ -438,6 +448,7 @@ fun TodayScreen(
                                         val willComplete = !item.completedToday
                                         habitViewModel.toggleToday(item.habit.id)
                                         if (willComplete) {
+                                            soundEffects.play(SoundEffect.HABIT_COMPLETE)
                                             settingsManager?.addCompanionXp(15)
                                             settingsManager?.awardCoinsOnce(
                                                 rewardKey = CoinRewardEngine.habitRewardKey(item.habit.id),
@@ -460,14 +471,27 @@ fun TodayScreen(
                     taskViewModel = taskViewModel,
                     habitViewModel = habitViewModel,
                     buildAiPlanPromptUseCase = buildAiPlanPromptUseCase,
-                    onOpenAiCoach = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
-                    onDismiss = { showAiProposalSheet = false }
+                    initialPlan = pendingCoachPlan,
+                    initialFromServer = pendingCoachPlan != null,
+                    onOpenAiCoach = if (aiCoachViewModel != null) ({
+                        pendingCoachPlan = null
+                        showAiCoachSheet = true
+                    }) else null,
+                    onDismiss = {
+                        pendingCoachPlan = null
+                        showAiProposalSheet = false
+                    }
                 )
             }
 
             if (showAiCoachSheet && aiCoachViewModel != null) {
                 AiCoachSheet(
                     viewModel = aiCoachViewModel,
+                    onTurnIntoPlan = { plan ->
+                        pendingCoachPlan = plan
+                        showAiCoachSheet = false
+                        showAiProposalSheet = true
+                    },
                     onDismiss = { showAiCoachSheet = false }
                 )
             }

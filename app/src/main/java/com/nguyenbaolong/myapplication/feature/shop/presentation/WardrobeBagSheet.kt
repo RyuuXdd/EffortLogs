@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
 import com.nguyenbaolong.myapplication.core.ui.HabitatTheme
@@ -67,6 +68,7 @@ import com.nguyenbaolong.myapplication.feature.today.presentation.getCompanionSt
 import com.nguyenbaolong.myapplication.ui.theme.BagTangerine
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ShopViolet
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
@@ -91,6 +93,7 @@ fun WardrobeBagSheet(
     val settings by settingsManager.settings.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val isVi = LocalAppLanguage.current == AppLanguage.VI
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
 
@@ -261,6 +264,7 @@ fun WardrobeBagSheet(
                                 .bounceClick {
                                     settingsManager.equipCosmetic(item)
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    soundEffects.play(SoundEffect.SOFT_TAP)
                                 }
                         ) {
                             Column(

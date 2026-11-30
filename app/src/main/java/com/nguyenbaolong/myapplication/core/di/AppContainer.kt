@@ -1,6 +1,7 @@
 package com.nguyenbaolong.myapplication.core.di
 
 import android.content.Context
+import com.nguyenbaolong.myapplication.core.audio.SoundEffectManager
 import com.nguyenbaolong.myapplication.core.database.AppDatabase
 import com.nguyenbaolong.myapplication.feature.ai.data.remote.LocalChatApiClient
 import com.nguyenbaolong.myapplication.feature.ai.data.repository.AiRepositoryImpl
@@ -18,6 +19,7 @@ class AppContainer(context: Context) {
     val habitRepository = HabitRepository(db.habitDao())
     val journalRepository = JournalRepository(db.activityLogDao())
     val settingsManager = SettingsManager(context)
+    val soundEffectManager = SoundEffectManager(context.applicationContext, settingsManager)
 
     private val localChatApiClient = LocalChatApiClient()
     val aiRepository: AiRepository = AiRepositoryImpl(

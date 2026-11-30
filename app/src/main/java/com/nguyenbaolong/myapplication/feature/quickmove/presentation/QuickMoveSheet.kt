@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AnimatedRollingNumber
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
@@ -63,6 +64,7 @@ import com.nguyenbaolong.myapplication.feature.today.presentation.getCompanionSt
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ProgressMid
@@ -99,6 +101,7 @@ fun QuickMoveSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val reduceMotion = LocalReduceMotion.current
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val isVi = LocalAppLanguage.current == AppLanguage.VI
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -150,6 +153,7 @@ fun QuickMoveSheet(
             val next = QuickMoveEngine.pickRandomExercise(targetCategory, recentIds)
             currentExercise = next
             pushRecentId(next.id)
+            soundEffects.play(SoundEffect.ROULETTE_TICK)
             return
         }
         shuffleJob = scope.launch {
@@ -157,6 +161,7 @@ fun QuickMoveSheet(
             val pool = QuickMoveEngine.exercisesFor(targetCategory)
             repeat(3) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                soundEffects.play(SoundEffect.ROULETTE_TICK)
                 currentExercise = pool.filterNot { it.id == currentExercise.id }
                     .randomOrNull() ?: pool.first()
                 delay(105L)
@@ -165,6 +170,7 @@ fun QuickMoveSheet(
             currentExercise = finalPick
             pushRecentId(finalPick.id)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            soundEffects.play(SoundEffect.SOFT_TAP)
             isShuffling = false
         }
     }
@@ -193,6 +199,7 @@ fun QuickMoveSheet(
                 amount = CoinRewardEngine.QUICK_MOVE_COMPLETE,
                 reason = strings.coinQuickMove
             )
+            soundEffects.play(SoundEffect.CELEBRATION)
             sheetConfettiTrigger++
             onMoveCompleted()
         }
@@ -303,6 +310,7 @@ fun QuickMoveSheet(
                                     remainingSeconds -= 1
                                     if (remainingSeconds in 1..3) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        soundEffects.play(SoundEffect.TIMER_COUNTDOWN)
                                     }
                                     if (remainingSeconds == 0) {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
