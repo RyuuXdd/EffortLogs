@@ -1,101 +1,92 @@
-# Agent Rules for Effort Log
+# AI Agent Instructions — Effort Logs
 
-These rules define project-specific expectations for AI coding agents. They complement, but do not replace, Antigravity's execution permissions and artifact review settings.
+These rules govern how AI coding agents inspect, plan, edit, test, and report changes in **Effort Logs** (`RyuuXdd/EffortLogs`). Product and technical specifications live separately under [`docs/`](docs/README.md).
 
-## 1. Project Context and Scope
+---
 
-- Before changing code, inspect the relevant project structure, actual package namespace, Gradle modules and wrapper, plugin versions, `gradle/libs.versions.toml`, `AndroidManifest.xml`, architecture documentation, and relevant existing code.
-- Before implementing a backlog item, read the relevant PBI in `docs/product-backlog.md` and the applicable sections of `requirements.md`. `requirements.md` defines the required behavior, while `docs/product-backlog.md` defines implementation priority and acceptance criteria. If the two documents conflict or a PBI introduces behavior not covered by `requirements.md`, explain the discrepancy and ask for clarification before implementation.
-- Check `git status --short` before editing. Preserve all pre-existing user changes, including uncommitted changes. Never discard, overwrite, or revert them merely to obtain a clean working tree.
-- Treat the existing build configuration as the source of truth for what is currently installed. Documentation describes the agreed target architecture; it does not prove that a dependency is already installed.
-- Keep changes focused on the requested task. Do not edit unrelated features or perform unrelated cleanup.
-- If a requirement conflicts with the existing code, build configuration, or another project document, explain the conflict and propose the smallest safe resolution before making a significant change.
-- Do not assume a package name such as `com.example.effortlog`; use the actual namespace in the project.
+## 1. Source of Truth & Scope
 
-## 2. Planning and Approval
+- Treat the actual Gradle configuration (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml`) and Kotlin source code as the primary source of truth.
+- Before implementing or modifying a feature, consult the relevant canonical documentation:
+  - [`docs/product-requirements.md`](docs/product-requirements.md) for current behavioral and privacy rules.
+  - [`docs/product-backlog.md`](docs/product-backlog.md) and [`docs/development-roadmap.md`](docs/development-roadmap.md) for priority and known gaps.
+  - [`docs/system-architecture.md`](docs/system-architecture.md) and [`docs/database-design.md`](docs/database-design.md) for package structure, DI, Room schema, and preference keys.
+- Treat [`docs/archive/original-team-documents/`](docs/archive/original-team-documents/) as **read-only historical artifacts** from the original CS 403 group project (`vanduy311005/EffortLog-Android`). Never modify or delete them, and never treat them as overriding the current codebase.
+- Check `git status --short` before editing. Preserve all pre-existing uncommitted user changes.
+- Keep changes focused on the requested task; do not edit unrelated features or perform unrequested refactors.
+- Always use the actual project namespace (`com.nguyenbaolong.myapplication`).
 
-- Use Antigravity Planning Mode and `/plan` for Room schema changes or migrations, architectural changes, permission changes, high-impact work, and work that changes shared feature boundaries. Present a concrete plan with affected files, implementation steps, risks, and verification steps.
-- Wait for explicit approval of the plan before implementing it. If `/plan` is unavailable, write the plan in the conversation and wait for approval.
-- Fast Mode is appropriate for small, localized, low-risk changes. A straightforward multi-file change with clear requirements does not need the full plan-approval cycle when it does not change architecture, shared configuration, permissions, or stored data.
-- Approval of a plan does not automatically authorize unmentioned dependency changes, new permissions, destructive data operations, or changes outside the approved scope.
-- Do not modify `minSdk`, `targetSdk`, `compileSdk`, Gradle/Android Gradle Plugin/Kotlin plugin versions, JVM targets, dependency versions, or the database migration strategy without explicit approval, except for changes explicitly included in an approved initial baseline under Section 3.
+---
+
+## 2. Planning & Approval Gates
+
+- Present a concrete plan (affected files, steps, risks, verification) and wait for explicit user approval before implementing:
+  - Room database schema changes or migrations
+  - Architectural or DI changes (e.g., migrating from manual `AppContainer` DI or adding Gradle modules)
+  - `AndroidManifest.xml` permission or `network_security_config.xml` changes
+  - Changes that cross or alter shared feature boundaries
+- Do not modify `minSdk` (`24`), `targetSdk` (`35`), `compileSdk` (`35`), AGP/Kotlin/KSP versions, JVM targets, or the Room migration strategy without explicit approval.
+
+---
 
 ## 3. Dependency Management
 
-- **STRICT: Never add, update, or remove a dependency without explicit user approval.** This includes changes to `build.gradle.kts`, `settings.gradle.kts`, `gradle/libs.versions.toml`, plugin declarations, and dependency-related configuration. The only exception is implementation of the exact changes covered by an explicitly approved initial baseline plan.
-- For initial project setup, the team may approve the intended stack in `architecture.md` Section 3 and its corresponding Gradle and version-catalog changes as one baseline plan. The approval must identify the libraries and configuration covered. After that approval, implementing exactly that baseline does not require separate approval for each listed dependency.
-- Any dependency outside the approved baseline, and any later addition, update, or removal, still requires explicit approval.
-- If a feature needs a dependency that is not already configured or approved, explain why it is needed, name the proposed library, describe a reasonable alternative (including a no-new-dependency option when practical), and wait for approval.
-- Do not assume that listing a library in `architecture.md` authorizes editing Gradle files. Check whether it is already present and whether the initial baseline was explicitly approved.
-- Do not upgrade a library merely to use a newer API or coding style. First check whether the current version supports the needed behavior.
+- **STRICT:** Never add, update, or remove a library or plugin in `build.gradle.kts`, `settings.gradle.kts`, or `gradle/libs.versions.toml` without explicit user approval.
+- Currently, the project uses manual DI (`AppContainer` + `*ViewModelFactory`) and `HttpURLConnection` (`LocalChatApiClient`)—do **not** assume Hilt, Retrofit, OkHttp, MockK, or Turbine are installed.
+- If a task requires a new dependency, explain why it is needed, name the library and a no-new-dependency alternative, and wait for approval.
 
-## 4. Architecture and Kotlin Practices
+---
 
-- Use Kotlin and Jetpack Compose with Material Design 3 for new UI. Do not add XML layouts for new screens unless explicitly requested or required to maintain an existing integration.
-- Follow pragmatic MVVM and the agreed feature-based source structure in `architecture.md`.
-- Keep screen state in a `ViewModel` where appropriate and expose observable state as `StateFlow`. Collect UI state in a lifecycle-aware way from Compose.
-- Use repositories to abstract data sources. Create a UseCase only when logic is complex, reusable, or meaningfully clearer as a separate unit; do not create a UseCase for every simple CRUD operation.
-- Keep `ViewModel` classes independent of `Activity` and `Context` where practical. Do not put database queries directly in Composables.
-- Put feature-specific Hilt bindings in the owning feature's `di` package. Put application-wide bindings, such as the Room database, in `core/di`. This package organization does not create separate Gradle modules; do not create Gradle modules without approval.
-- **STRICT: Never access another feature's `data` internals (DAOs, entities, or repository implementations) or `presentation` internals directly.** Cross-feature communication, including statistics and personal-data aggregation, must go through domain repository interfaces or UseCases exposed by the owning feature.
-- Prefer simple, readable Kotlin over speculative abstractions or premature optimization.
-- Refactor only within the requested scope when the improvement is clear and behavior-preserving. Ask before broad refactoring or restructuring.
+## 4. Architecture & Kotlin Conventions
 
-## 5. Testing and Verification
+- Use Kotlin and Jetpack Compose with Material Design 3 (`LocalAppStrings.current`, `LocalReduceMotion.current`, `LocalSoundEffects.current`). Do not add XML layouts except where maintaining existing launcher `RemoteViews` widgets.
+- Follow Pragmatic MVVM and the single-module feature-based layout in [`docs/system-architecture.md`](docs/system-architecture.md):
+  - Expose UI state via `StateFlow` in `ViewModel` and collect with `collectAsStateWithLifecycle()`.
+  - Register shared dependencies in `core/di/AppContainer.kt` and pass them via `*ViewModelFactory`.
+  - Keep `ViewModel` independent of `Activity` and `Context` where practical; never run database queries inside Composables.
+  - Use repositories for data access; introduce a UseCase only when logic is complex, reusable, or independently testable.
+- **STRICT:** Never access another feature's `data` internals (DAOs, entities, internal helpers) or `presentation` internals directly. Cross-feature communication must go through repositories, UseCases, or `SettingsManager`.
 
-- Use **JUnit 4** as the project's standard test framework. Do not introduce JUnit 5 for this project without explicit approval.
-- Add meaningful unit tests for new ViewModels, core business logic, and complex or reusable UseCases. Add repository/data-layer tests where behavior or data integrity warrants them.
-- Prefer small fake implementations when practical. Use MockK or Turbine only if already configured and useful, or after the user explicitly approves adding them. Do not require every test to use a mocking or Flow-testing library.
-- For Compose UI behavior, use the existing Compose testing setup when appropriate and available. Do not add test dependencies without approval.
-- **Before reporting that a test passed, execute the relevant Gradle test task in the terminal and inspect its actual output.** Do not infer success from code inspection, a generated test file, or a previous run.
-- On Windows, use the project's Gradle Wrapper, commonly `.\gradlew.bat testDebugUnitTest` (PowerShell). On macOS/Linux, commonly use `./gradlew testDebugUnitTest`. Inspect the project tasks and module names rather than assuming these exact task names always exist.
-- Run the relevant tests and, where practical, the appropriate build task. If a test/build cannot be executed because of a missing SDK, unavailable emulator, environment issue, or other blocker, report the exact blocker and the checks that were not run.
-- Never claim that tests or builds succeeded unless they actually completed successfully. Do not modify unrelated code simply to suppress an error.
+---
 
-## 6. Data Integrity, Privacy, and Error Handling
+## 5. Testing & Verification
 
-- Never introduce a destructive Room migration that drops tables or silently deletes user data. Preserve existing records during schema changes. If a destructive reset is genuinely necessary during development, explain its impact and obtain explicit approval first.
-- Add and test a Room migration when changing a schema that may already contain user data. Do not silently change the database version or migration strategy.
-- Follow the date/time representation rules in `architecture.md` and `requirements.md`; do not treat a calendar date as an instant.
-- Handle Loading, Content/Success, Empty, and Error states where relevant. Handle permission denial, cancellation, unavailable speech services, malformed input, and failed recognition without crashing.
-- Do not log journal text, recognized speech, or other sensitive personal content to Logcat. Do not add remote storage, analytics, telemetry, cloud NLP, or network transmission of journal content without explicit approval.
-- Do not silently switch to a speech-recognition path that may send audio to a remote service. Follow the consent and fallback behavior in `requirements.md`.
+- Use **JUnit 4** (`junit:4.13.2`). Do not introduce JUnit 5 without approval.
+- Prefer small in-memory fakes/stubs over mocking libraries.
+- Add unit tests for new business logic, UseCases, parsers, preference mutations, and ViewModels where practical.
+- **Never report tests or builds as passing unless you executed the actual Gradle command after your final edit and observed the output** (e.g., `.\gradlew.bat testDebugUnitTest` on Windows). If a command is blocked by environment/sandbox limits, report the exact blocker honestly.
 
-## 7. Documentation and Communication
+---
 
-- Write code comments, KDoc, project documentation, and Git commit messages in English.
-- Use Conventional Commits for commit messages, such as `feat: add habit completion tracking`, `fix: handle unavailable speech recognition`, or `test: cover streak calculation`.
-- Explain important assumptions and trade-offs plainly. In conversation, use Vietnamese by default unless the user requests another language.
-- Do not claim that a feature is complete when required behavior, tests, or verification steps remain unfinished.
+## 6. Data Integrity, Privacy & Hybrid AI Rules
 
-## 8. Team Coordination for Parallel Work
+- **Room Migrations:** Never introduce a destructive upgrade migration that drops tables or wipes user data. Preserve all records across schema upgrades.
+- **Date/Time Representation:** Store calendar dates as `LocalDate` (`toEpochDay()` `Long`) and exact instants as `Instant` (`toEpochMilli()` `Long`). Use `TimeOfDay` for period labels.
+- **Speech Recognition:** Voice input intentionally prioritizes system/Google speech recognition (`RecognizerIntent` / `GoogleRecognitionService`) with fallback to on-device `SpeechRecognizer` for OEM compatibility. Never record or persist raw audio, and never log transcripts to Logcat.
+- **Hybrid AI Privacy Boundary:** Core features must continue working offline. Never transmit private Effort Journal text, voice transcripts, or personal database dumps to `LocalChatApiClient`; `BuildDailyAiContextUseCase` may share only opt-in (`aiShareContextEnabled`) task/habit summaries.
+- **Error Handling:** Handle permission denial, unavailable speech services, invalid inputs, and AI network/timeout errors gracefully without crashing.
 
-- Link each implementation task to a user story or concrete acceptance criteria before coding.
-- Organize team work as one branch or pull request per small task. This workflow does not authorize an agent to commit or push unless explicitly requested under Section 10.
-- Assign clear owners for shared files and configuration, including Gradle files, `RoomDatabase`, navigation, and `KeywordDictionary`. Coordinate before changing a shared area owned by another active task.
-- Do not let parallel tasks independently increment the database version or create competing migrations. Coordinate schema changes through the assigned database owner.
-- Review the relevant diff and run the relevant tests after integration, not only on the individual task branch.
+---
 
-## 9. Data and Documentation Ownership
+## 7. Documentation & Communication
 
-- `AGENTS.md` defines how agents work and how the team coordinates changes.
-- `architecture.md` defines the intended technical structure and data representation.
-- `requirements.md` defines product behavior and MVP acceptance requirements.
-- `docs/product-backlog.md` defines implementation priority and the team's PBI/NFR acceptance criteria.
-- Avoid repeating detailed rules across these documents. When responsibilities change, update the owning document and keep cross-references accurate.
+- Write code comments, KDoc, project documentation, and Git commit messages in English using Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`).
+- In conversation with the user, use **Vietnamese by default** unless another language is requested.
+- When code behavior changes, keep the corresponding documents in `docs/` aligned and maintain clear separation between current behavior and future roadmap items.
 
-## 10. Git Operations
+---
 
-- Do not create commits, push, rebase, cherry-pick, reset, clean, stash, or rewrite Git history unless explicitly requested by the user.
-- Never use destructive commands such as `git reset --hard`, `git clean -fd`, or force-push as routine recovery steps. Explain the consequences and obtain explicit approval first.
-- Do not overwrite or revert another contributor's work. Review the relevant diff and preserve unrelated changes.
-- Do not stage files automatically unless the user explicitly asks you to stage them.
+## 8. Git Operations
 
-## 11. Completion Report
+- Do not commit, push, rebase, cherry-pick, reset, clean, stash, stage automatically, or rewrite Git history unless explicitly requested by the user.
+- Never run destructive Git commands (`git reset --hard`, `git clean -fd`, force-push) without explaining the consequences and obtaining explicit approval.
 
-After implementing a task, report:
+---
 
-1. The files and behavior changed.
+## 9. Completion Report
+
+After implementing a code or documentation task, report:
+1. Files and behaviors changed.
 2. Important implementation choices or assumptions.
-3. The tests/build commands actually run and their results.
-4. Any unresolved issues, limitations, or actions that still need approval.
+3. Exact test/build commands run and their observed results (or blockers).
+4. Any unresolved issues, limitations, or items needing user confirmation.
