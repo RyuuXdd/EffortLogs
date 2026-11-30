@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.ui.AnimatedCompletionCheck
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
@@ -34,6 +35,7 @@ import com.nguyenbaolong.myapplication.feature.settings.AppThemeMode
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.data.local.TaskEntity
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.progressColorFor
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 
@@ -45,6 +47,7 @@ fun TaskScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     val isDarkTheme = when (appSettings?.themeMode) {
@@ -123,6 +126,7 @@ fun TaskScreen(
                                                 val willComplete = !task.isCompleted
                                                 viewModel.toggleComplete(task)
                                                 if (willComplete) {
+                                                    soundEffects.play(SoundEffect.TASK_COMPLETE)
                                                     settingsManager?.addCompanionXp(10)
                                                     settingsManager?.awardCoinsOnce(
                                                         rewardKey = CoinRewardEngine.taskRewardKey(task.id),
@@ -169,6 +173,7 @@ fun TaskScreen(
                                             val willComplete = !task.isCompleted
                                             viewModel.toggleComplete(task)
                                             if (willComplete) {
+                                                soundEffects.play(SoundEffect.TASK_COMPLETE)
                                                 settingsManager?.addCompanionXp(10)
                                                 settingsManager?.awardCoinsOnce(
                                                     rewardKey = CoinRewardEngine.taskRewardKey(task.id),

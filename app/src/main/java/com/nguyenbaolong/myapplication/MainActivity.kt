@@ -38,7 +38,8 @@ class MainActivity : ComponentActivity() {
                 darkTheme = isDark,
                 reduceMotion = settings.reduceMotion,
                 mascotLoadout = settings.equippedLoadout,
-                appLanguage = settings.appLanguage
+                appLanguage = settings.appLanguage,
+                soundEffects = container.soundEffectManager
             ) {
                 AppNavigation(
                     container = container,
@@ -46,5 +47,22 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as EffortLogApplication).container.soundEffectManager.prewarm()
+    }
+
+    override fun onStop() {
+        (application as EffortLogApplication).container.soundEffectManager.pauseAll()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            (application as EffortLogApplication).container.soundEffectManager.release()
+        }
+        super.onDestroy()
     }
 }

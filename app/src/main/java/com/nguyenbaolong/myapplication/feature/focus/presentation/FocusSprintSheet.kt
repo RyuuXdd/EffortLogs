@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.ui.AnimatedRollingNumber
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
@@ -64,6 +65,7 @@ import com.nguyenbaolong.myapplication.ui.theme.AiIndigoSoft
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.MascotOrange
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
@@ -101,6 +103,7 @@ fun FocusSprintSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptic = LocalHapticFeedback.current
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val isVi = LocalAppLanguage.current == AppLanguage.VI
     val appSettings by (settingsManager?.settings?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
@@ -166,6 +169,7 @@ fun FocusSprintSheet(
                 amount = CoinRewardEngine.FOCUS_SPRINT_COMPLETE,
                 reason = strings.coinFocusSprint
             )
+            soundEffects.play(SoundEffect.CELEBRATION)
             confettiTrigger++
         }
     }
@@ -365,6 +369,10 @@ fun FocusSprintSheet(
                                     if (sprintRemainingSeconds > 0) {
                                         sprintRemainingSeconds -= 1
                                         sprintElapsedSeconds += 1
+                                        if (sprintRemainingSeconds in 1..3) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            soundEffects.play(SoundEffect.TIMER_COUNTDOWN)
+                                        }
                                         if (sprintRemainingSeconds == 0) {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             enterSprintReview(completedNaturally = true)
@@ -422,6 +430,7 @@ fun FocusSprintSheet(
                                 breathingSavedToJournal = false
                                 breathingStage = BreathingStage.RUNNING
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                soundEffects.play(SoundEffect.BREATHE_TRANSITION)
                             },
                             onTogglePause = { breathingPaused = !breathingPaused },
                             onReset = {
@@ -436,6 +445,7 @@ fun FocusSprintSheet(
                                     if (breathingCycle >= FocusSprintUtils.BREATHING_TOTAL_CYCLES) {
                                         breathingStage = BreathingStage.COMPLETED
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        soundEffects.play(SoundEffect.CELEBRATION)
                                         if (!breathingRewardGranted) {
                                             breathingRewardGranted = true
                                             settingsManager?.addCompanionXp(FocusSprintUtils.BREATHING_XP_REWARD)
@@ -449,10 +459,12 @@ fun FocusSprintSheet(
                                         breathingCycle += 1
                                         breathingPhase = next
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        soundEffects.play(SoundEffect.BREATHE_TRANSITION)
                                     }
                                 } else {
                                     breathingPhase = next
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    soundEffects.play(SoundEffect.BREATHE_TRANSITION)
                                 }
                             },
                             onConfirmLogBreathing = {

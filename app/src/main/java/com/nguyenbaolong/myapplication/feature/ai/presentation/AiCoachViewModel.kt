@@ -35,8 +35,14 @@ class AiCoachViewModel(
     private val aiRepository: AiRepository,
     private val settingsManager: SettingsManager,
     private val contextProvider: suspend () -> String? = { null },
-    externalScope: CoroutineScope? = null
+    externalScope: CoroutineScope? = null,
+    private val tokenFlushIntervalMs: Long = DEFAULT_TOKEN_FLUSH_INTERVAL_MS,
+    private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
+
+    companion object {
+        const val DEFAULT_TOKEN_FLUSH_INTERVAL_MS: Long = 40L
+    }
 
     private val scope: CoroutineScope = externalScope ?: viewModelScope
 
@@ -52,6 +58,7 @@ class AiCoachViewModel(
 
     private var activeStreamJob: Job? = null
     private var activeAssistantId: String? = null
+    private var activeStreamBuilder: StringBuilder? = null
     private var streamGeneration = 0L
 
     init {
@@ -177,8 +184,10 @@ class AiCoachViewModel(
         activeStreamJob?.cancel()
         val generation = ++streamGeneration
         activeAssistantId = assistantId
+        val builder = StringBuilder()
+        activeStreamBuilder = builder
         activeStreamJob = scope.launch {
-            val builder = StringBuilder()
+            var lastFlushMs = 0L
             // A cancelled/older stream must never touch the UI state of a newer one.
             fun isCurrent() = generation == streamGeneration
             try {
@@ -198,13 +207,18 @@ class AiCoachViewModel(
                     history = historySnapshot
                 ).collect { chunk ->
                     builder.append(chunk)
-                    val updatedText = builder.toString()
-                    updateAssistantMessage(assistantId) { msg ->
-                        msg.copy(content = updatedText, isStreaming = true)
+                    val now = nowMs()
+                    if (lastFlushMs == 0L || chunk.contains('\n') || now - lastFlushMs >= tokenFlushIntervalMs) {
+                        lastFlushMs = now
+                        val updatedText = builder.toString()
+                        updateAssistantMessage(assistantId) { msg ->
+                            msg.copy(content = updatedText, isStreaming = true)
+                        }
                     }
                 }
 
                 if (!isCurrent()) return@launch
+                activeStreamBuilder = null
                 val finalText = builder.toString().trim()
                 if (finalText.isEmpty()) {
                     updateAssistantMessage(assistantId) { msg ->
@@ -257,16 +271,19 @@ class AiCoachViewModel(
         activeStreamJob = null
         streamGeneration++          // invalidate callbacks of the cancelled job
         job.cancel()
-        finalizeStopped(activeAssistantId)
+        val buffered = activeStreamBuilder?.toString()
+        activeStreamBuilder = null
+        finalizeStopped(activeAssistantId, buffered)
         activeAssistantId = null
     }
 
     /** Settles a stopped stream right away so the user can send again immediately. */
-    private fun finalizeStopped(assistantId: String?) {
+    private fun finalizeStopped(assistantId: String?, bufferedText: String? = null) {
         _uiState.update { state ->
             val updated = state.messages.mapNotNull { msg ->
                 if (msg.id == assistantId && msg.isStreaming) {
-                    if (msg.content.isBlank()) null else msg.copy(isStreaming = false)
+                    val settled = (bufferedText ?: msg.content).trim()
+                    if (settled.isEmpty()) null else msg.copy(content = settled, isStreaming = false)
                 } else {
                     msg
                 }

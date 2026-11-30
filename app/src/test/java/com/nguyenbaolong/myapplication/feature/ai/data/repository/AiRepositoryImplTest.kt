@@ -169,6 +169,46 @@ class AiRepositoryImplTest {
         assertEquals(0, fakeClient.registerCalls)
     }
 
+    @Test
+    fun customServerBaseUrlInSettingsRoutesDynamicallyAndReRegistersToken() = runBlocking {
+        val prefs = InMemorySharedPreferences()
+        val settings = SettingsManager(prefs)
+        val observedUrls = mutableListOf<String>()
+        val fakeClient = FakeLocalChatClient(
+            registerTokens = ArrayDeque(listOf("tok.default", "tok.lan", "tok.default2")),
+            chatHandler = { url, token, _ ->
+                observedUrls.add("$url|$token")
+                "ok"
+            }
+        )
+        val repo = AiRepositoryImpl(
+            client = fakeClient,
+            settingsManager = settings,
+            serverBaseUrl = "http://10.0.2.2:8000"
+        )
+
+        // 1. Uses default URL initially
+        assertTrue(repo.sendMessage("Ping 1").isSuccess)
+        assertEquals("http://10.0.2.2:8000|tok.default", observedUrls.last())
+
+        // 2. Switch Settings URL to LAN IP -> invalidates token & routes dynamically
+        settings.setAiServerBaseUrl("http://192.168.1.99:8000/")
+        assertEquals("", settings.settings.value.aiDeviceToken)
+        assertTrue(repo.sendMessage("Ping 2").isSuccess)
+        assertEquals("http://192.168.1.99:8000|tok.lan", observedUrls.last())
+        assertEquals("http://192.168.1.99:8000", settings.settings.value.aiTokenServerUrl)
+
+        // 3. Health check also uses the custom LAN IP
+        assertTrue(repo.checkHealth().isSuccess)
+        assertEquals("http://192.168.1.99:8000", fakeClient.lastHealthUrl)
+
+        // 4. Reset back to default -> falls back to default URL and registers cleanly
+        settings.resetAiServerBaseUrl()
+        assertTrue(repo.sendMessage("Ping 3").isSuccess)
+        assertEquals("http://10.0.2.2:8000|tok.default2", observedUrls.last())
+        assertEquals(3, fakeClient.registerCalls)
+    }
+
     private class FakeLocalChatClient(
         private val registerTokens: ArrayDeque<String> = ArrayDeque(listOf("tok.default")),
         private val chatHandler: suspend (String, String, ChatRequestPayload) -> String = { _, _, _ -> "ok" },
@@ -176,9 +216,12 @@ class AiRepositoryImplTest {
     ) : LocalChatClient {
         var registerCalls = 0
         var lastAppKey: String? = null
+        var lastHealthUrl: String? = null
 
-        override suspend fun checkHealth(baseUrl: String): AiHealthStatus =
-            AiHealthStatus(isHealthy = true, status = "ok", queueCount = 0)
+        override suspend fun checkHealth(baseUrl: String): AiHealthStatus {
+            lastHealthUrl = baseUrl
+            return AiHealthStatus(isHealthy = true, status = "ok", queueCount = 0)
+        }
 
         override suspend fun register(baseUrl: String, appKey: String): String {
             registerCalls++

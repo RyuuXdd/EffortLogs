@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppStrings
 import com.nguyenbaolong.myapplication.core.ui.AppIcons
 import com.nguyenbaolong.myapplication.core.ui.EffortMascot
@@ -64,7 +65,10 @@ import com.nguyenbaolong.myapplication.feature.ai.data.repository.AiRepositoryIm
 import com.nguyenbaolong.myapplication.feature.ai.domain.AiChatMessage
 import com.nguyenbaolong.myapplication.feature.ai.domain.AiChatRole
 import com.nguyenbaolong.myapplication.feature.ai.domain.AiErrorKind
+import com.nguyenbaolong.myapplication.feature.ai.domain.BuildAiPlanPromptUseCase
+import com.nguyenbaolong.myapplication.feature.planner.domain.ProposalPlan
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ProgressLow
 import com.nguyenbaolong.myapplication.ui.theme.ProgressMid
@@ -72,15 +76,28 @@ import com.nguyenbaolong.myapplication.ui.theme.ProgressMid
 @Composable
 fun AiCoachSheet(
     viewModel: AiCoachViewModel,
+    onTurnIntoPlan: ((ProposalPlan) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    var wasStreaming by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshHealth()
+    }
+
+    LaunchedEffect(state.isStreaming) {
+        if (wasStreaming && !state.isStreaming) {
+            val latest = state.messages.lastOrNull()
+            if (latest != null && latest.role == AiChatRole.ASSISTANT && !latest.isError && latest.content.isNotBlank()) {
+                soundEffects.play(SoundEffect.AI_READY)
+            }
+        }
+        wasStreaming = state.isStreaming
     }
 
     val lastMessageLength = state.messages.lastOrNull()?.content?.length ?: 0
@@ -300,13 +317,27 @@ fun AiCoachSheet(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(state.messages, key = { it.id }) { msg ->
+                        itemsIndexed(state.messages, key = { _, msg -> msg.id }) { idx, msg ->
+                            val precedingUserPrompt = remember(idx, state.messages.size) {
+                                (idx - 1 downTo 0)
+                                    .firstOrNull { state.messages[it].role == AiChatRole.USER }
+                                    ?.let { state.messages[it].content }
+                            }
                             ChatMessageBubble(
                                 message = msg,
+                                precedingUserPrompt = precedingUserPrompt,
                                 errorKind = if (msg.isError) state.lastErrorKind else null,
                                 retryAfterSeconds = if (msg.isError) state.lastRetryAfterSeconds else null,
                                 strings = strings,
-                                onRetry = { viewModel.retryLastError() }
+                                onRetry = { viewModel.retryLastError() },
+                                onTurnIntoPlan = if (onTurnIntoPlan != null) {
+                                    { plan ->
+                                        viewModel.stopStreaming()
+                                        onTurnIntoPlan(plan)
+                                    }
+                                } else {
+                                    null
+                                }
                             )
                         }
                     }
@@ -450,12 +481,33 @@ private fun ServerHealthBadge(
 @Composable
 private fun ChatMessageBubble(
     message: AiChatMessage,
+    precedingUserPrompt: String?,
     errorKind: AiErrorKind?,
     retryAfterSeconds: Int?,
     strings: AppStrings,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onTurnIntoPlan: ((ProposalPlan) -> Unit)? = null
 ) {
     val isUser = message.role == AiChatRole.USER
+    val parsedMarkdown = remember(message.content, message.isStreaming) {
+        if (message.content.isNotEmpty()) {
+            MarkdownTextParser.parse(message.content, isStreaming = message.isStreaming)
+        } else {
+            null
+        }
+    }
+    val actionablePlan = remember(message.id, message.content, message.isStreaming, message.isError, precedingUserPrompt) {
+        if (!isUser && !message.isStreaming && !message.isError && message.content.isNotBlank() && onTurnIntoPlan != null) {
+            val goalSummary = precedingUserPrompt?.trim()?.take(80).orEmpty().ifBlank { strings.aiCoachPlanTitle }
+            BuildAiPlanPromptUseCase.parseProposalPlanFromReply(
+                reply = message.content,
+                originalGoal = goalSummary
+            )
+        } else {
+            null
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
@@ -480,9 +532,9 @@ private fun ChatMessageBubble(
             modifier = Modifier.widthIn(max = 290.dp)
         ) {
             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
-                if (message.content.isNotEmpty()) {
+                if (parsedMarkdown != null) {
                     Text(
-                        text = MarkdownTextParser.parse(message.content, isStreaming = message.isStreaming),
+                        text = parsedMarkdown,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface,
                         lineHeight = 20.sp
@@ -502,6 +554,36 @@ private fun ChatMessageBubble(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                if (actionablePlan != null && onTurnIntoPlan != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        onClick = { onTurnIntoPlan(actionablePlan) },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Sparkle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = strings.aiTurnIntoPlan,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 

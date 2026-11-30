@@ -171,6 +171,11 @@ val EnStrings = AppStrings(
     speechLanguageSubtitle = "English (en-US) • On-device",
     reduceAnimationsTitle = "Reduce Motion",
     reduceAnimationsSubtitle = "Calmer transitions & less motion",
+    soundEffectsTitle = "Sound Effects",
+    soundEffectsSubtitle = "Soft acoustic chimes (auto-mutes in Silent mode)",
+    soundLevelSoft = "Soft",
+    soundLevelBalanced = "Balanced",
+    soundLevelCrisp = "Crisp",
     replayGuideTitle = "App Guide",
     replayGuideSubtitle = "Replay quick walkthrough",
     replayAction = "Replay",
@@ -219,6 +224,36 @@ val EnStrings = AppStrings(
     aiGenerate = "Generate",
     aiPromptPlaceholder = "What goal do you want to plan? (e.g. 5K running, daily coding)",
     aiFallbackNotice = "AI temporarily unavailable — showing offline plan",
+    aiStopAndOffline = "Stop • Use Fast Offline",
+    aiProposalPlanLabel = "PROPOSAL PLAN",
+    aiSelectedCountFormat = { selected, total -> "$selected of $total selected" },
+    aiQuickIdeas = listOf(
+        "5K Running" to "Run 5km marathon",
+        "Study Kotlin" to "Study Kotlin and build apps",
+        "Better Sleep" to "Improve sleep and reduce stress",
+        "Deep Work" to "Deep work sprint for project"
+    ),
+    aiItemTypeTask = "Task",
+    aiItemTypeHabit = "Habit",
+    aiDailyLabel = "Daily",
+    aiDayShortLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    aiAddedToastFormat = { tasks, habits ->
+        buildString {
+            append("Added ")
+            if (tasks > 0) append("$tasks task${if (tasks > 1) "s" else ""}")
+            if (tasks > 0 && habits > 0) append(" & ")
+            if (habits > 0) append("$habits habit${if (habits > 1) "s" else ""}")
+            append(" to your Planner")
+        }
+    },
+    aiTurnIntoPlan = "Turn into Plan",
+    aiCoachPlanTitle = "AI Coach Plan",
+    aiServerUrlTitle = "Local AI Server URL",
+    aiServerUrlSubtitle = "Use PC LAN IP on physical phones",
+    aiServerUrlHint = "http://192.168.1.x:8000",
+    aiTestConnection = "Test Connection",
+    aiResetDefaultUrl = "Reset Default",
+    aiConnectionOk = "Connected",
     sectionAiAssistant = "AI ASSISTANT",
     aiEnableTitle = "Enable AI Assistant",
     aiEnableSubtitle = "Use AI Coach chat and smart routine suggestions",

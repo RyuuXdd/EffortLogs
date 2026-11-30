@@ -45,12 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.feature.rewards.domain.CoinRewardEvent
 import com.nguyenbaolong.myapplication.ui.theme.CoinGold
 import com.nguyenbaolong.myapplication.ui.theme.CoinGoldDarkSoft
 import com.nguyenbaolong.myapplication.ui.theme.CoinGoldDeep
 import com.nguyenbaolong.myapplication.ui.theme.CoinGoldSoft
 import com.nguyenbaolong.myapplication.ui.theme.LocalReduceMotion
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -207,6 +209,7 @@ fun CoinRewardNotificationHost(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptic = LocalHapticFeedback.current
+    val soundEffects = LocalSoundEffects.current
     val queue = remember { Channel<CoinRewardEvent>(Channel.UNLIMITED) }
 
     var activeEvent by remember { mutableStateOf<CoinRewardEvent?>(null) }
@@ -219,13 +222,16 @@ fun CoinRewardNotificationHost(
         }
     }
 
-    // Sequentially display queued coin notifications
+    // Sequentially display queued coin notifications with a subtle 140ms musical offset
+    // so COIN_EARN blooms right as the pill bounces in without clashing with Task/Habit chimes.
     LaunchedEffect(queue) {
         for (event in queue) {
             activeEvent = event
             visible = true
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            delay(2200L)
+            delay(140L)
+            soundEffects.play(SoundEffect.COIN_EARN)
+            delay(2060L)
             visible = false
             delay(260L)
         }

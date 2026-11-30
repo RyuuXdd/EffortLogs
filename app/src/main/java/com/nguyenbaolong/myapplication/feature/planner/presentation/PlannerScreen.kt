@@ -20,6 +20,7 @@ import com.nguyenbaolong.myapplication.feature.focus.presentation.FocusSprintShe
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitScreen
 import com.nguyenbaolong.myapplication.feature.habit.presentation.HabitViewModel
 import com.nguyenbaolong.myapplication.feature.journal.presentation.JournalViewModel
+import com.nguyenbaolong.myapplication.feature.planner.domain.ProposalPlan
 import com.nguyenbaolong.myapplication.feature.settings.SettingsManager
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskScreen
 import com.nguyenbaolong.myapplication.feature.task.presentation.TaskViewModel
@@ -44,6 +45,7 @@ fun PlannerScreen(
     var showAiSheet by remember { mutableStateOf(false) }
     var showAiCoachSheet by remember { mutableStateOf(false) }
     var showFocusSheet by remember { mutableStateOf(false) }
+    var pendingCoachPlan by remember { mutableStateOf<ProposalPlan?>(null) }
     val strings = LocalAppStrings.current
 
     // Update tab if initialTab changes externally
@@ -224,14 +226,27 @@ fun PlannerScreen(
                 taskViewModel = taskViewModel,
                 habitViewModel = habitViewModel,
                 buildAiPlanPromptUseCase = buildAiPlanPromptUseCase,
-                onOpenAiCoach = if (aiCoachViewModel != null) ({ showAiCoachSheet = true }) else null,
-                onDismiss = { showAiSheet = false }
+                initialPlan = pendingCoachPlan,
+                initialFromServer = pendingCoachPlan != null,
+                onOpenAiCoach = if (aiCoachViewModel != null) ({
+                    pendingCoachPlan = null
+                    showAiCoachSheet = true
+                }) else null,
+                onDismiss = {
+                    pendingCoachPlan = null
+                    showAiSheet = false
+                }
             )
         }
 
         if (showAiCoachSheet && aiCoachViewModel != null) {
             AiCoachSheet(
                 viewModel = aiCoachViewModel,
+                onTurnIntoPlan = { plan ->
+                    pendingCoachPlan = plan
+                    showAiCoachSheet = false
+                    showAiSheet = true
+                },
                 onDismiss = { showAiCoachSheet = false }
             )
         }

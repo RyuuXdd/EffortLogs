@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import com.nguyenbaolong.myapplication.core.audio.NoOpSoundEffectsPlayer
+import com.nguyenbaolong.myapplication.core.audio.SoundEffectsPlayer
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.i18n.AppStrings
 import com.nguyenbaolong.myapplication.core.i18n.EnStrings
@@ -40,6 +42,11 @@ val LocalAppStrings = staticCompositionLocalOf<AppStrings> { EnStrings }
  * CompositionLocal providing the resolved concrete [AppLanguage] ([AppLanguage.VI] or [AppLanguage.EN]).
  */
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.EN }
+
+/**
+ * CompositionLocal providing low-latency tactile sound effect playback across all Composables.
+ */
+val LocalSoundEffects = staticCompositionLocalOf<SoundEffectsPlayer> { NoOpSoundEffectsPlayer }
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
@@ -91,6 +98,7 @@ fun EffortLogsTheme(
     reduceMotion: Boolean = false,
     mascotLoadout: MascotLoadout = MascotLoadout.Default,
     appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    soundEffects: SoundEffectsPlayer = NoOpSoundEffectsPlayer,
     dynamicColor: Boolean = false, // Disabled so the curated Editorial Minimalist palette applies consistently
     content: @Composable () -> Unit
 ) {
@@ -110,7 +118,8 @@ fun EffortLogsTheme(
         LocalReduceMotion provides reduceMotion,
         LocalMascotLoadout provides mascotLoadout,
         LocalAppLanguage provides resolvedLanguage,
-        LocalAppStrings provides strings
+        LocalAppStrings provides strings,
+        LocalSoundEffects provides soundEffects
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

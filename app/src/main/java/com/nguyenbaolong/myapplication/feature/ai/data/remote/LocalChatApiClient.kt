@@ -21,12 +21,19 @@ import java.net.URL
 
 class LocalChatApiClient(
     private val connectTimeoutMs: Int = 10_000,
-    private val readTimeoutMs: Int = 95_000
+    private val readTimeoutMs: Int = 95_000,
+    private val healthConnectTimeoutMs: Int = 3_000,
+    private val healthReadTimeoutMs: Int = 4_000
 ) : LocalChatClient {
 
     override suspend fun checkHealth(baseUrl: String): AiHealthStatus = withContext(Dispatchers.IO) {
         val normalized = normalizeBaseUrl(baseUrl)
-        val connection = openConnection("$normalized/health", method = "GET")
+        val connection = openConnection(
+            fullUrl = "$normalized/health",
+            method = "GET",
+            connectTimeout = healthConnectTimeoutMs,
+            readTimeout = healthReadTimeoutMs
+        )
         try {
             val code = connection.responseCode
             if (code !in 200..299) {
@@ -229,11 +236,16 @@ class LocalChatApiClient(
         awaitClose { runCatching { connection.disconnect() } }
     }
 
-    private fun openConnection(fullUrl: String, method: String): HttpURLConnection {
+    private fun openConnection(
+        fullUrl: String,
+        method: String,
+        connectTimeout: Int = connectTimeoutMs,
+        readTimeout: Int = readTimeoutMs
+    ): HttpURLConnection {
         val conn = (URL(fullUrl).openConnection() as HttpURLConnection)
         conn.requestMethod = method
-        conn.connectTimeout = connectTimeoutMs
-        conn.readTimeout = readTimeoutMs
+        conn.connectTimeout = connectTimeout
+        conn.readTimeout = readTimeout
         conn.useCaches = false
         conn.doInput = true
         return conn

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nguyenbaolong.myapplication.core.audio.SoundEffect
 import com.nguyenbaolong.myapplication.core.i18n.AppLanguage
 import com.nguyenbaolong.myapplication.core.i18n.AppStrings
 import com.nguyenbaolong.myapplication.core.ui.CoinBalancePill
@@ -73,6 +74,7 @@ import com.nguyenbaolong.myapplication.ui.theme.CoinGold
 import com.nguyenbaolong.myapplication.ui.theme.CoinGoldSoft
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppLanguage
 import com.nguyenbaolong.myapplication.ui.theme.LocalAppStrings
+import com.nguyenbaolong.myapplication.ui.theme.LocalSoundEffects
 import com.nguyenbaolong.myapplication.ui.theme.ProgressHigh
 import com.nguyenbaolong.myapplication.ui.theme.ShopViolet
 import com.nguyenbaolong.myapplication.ui.theme.withTabularNumbers
@@ -95,6 +97,7 @@ fun ShopSheet(
     val settings by settingsManager.settings.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val strings = LocalAppStrings.current
+    val soundEffects = LocalSoundEffects.current
     val isVi = LocalAppLanguage.current == AppLanguage.VI
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
 
@@ -302,6 +305,7 @@ fun ShopSheet(
                                 isSelected = isSelected,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    soundEffects.play(SoundEffect.SOFT_TAP)
                                     previewItem = item
                                 }
                             )
@@ -321,28 +325,36 @@ fun ShopSheet(
                                     isOwned -> {
                                         settingsManager.equipCosmetic(item)
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        soundEffects.play(SoundEffect.SOFT_TAP)
                                     }
                                     canAfford -> {
                                         if (settingsManager.purchaseCosmetic(item) is PurchaseResult.Success) {
                                             settingsManager.equipCosmetic(item)
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            soundEffects.play(SoundEffect.CELEBRATION)
                                             confettiTrigger++
                                         }
                                     }
+                                    else -> {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        soundEffects.play(SoundEffect.SOFT_ERROR)
+                                    }
                                 }
                             },
-                            enabled = !isEquipped && (isOwned || canAfford),
+                            enabled = !isEquipped,
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = when {
                                     isEquipped -> Color.White.copy(alpha = 0.28f)
                                     isOwned -> ProgressHigh
-                                    else -> Color(0xFFFDE047)
+                                    canAfford -> Color(0xFFFDE047)
+                                    else -> Color.White.copy(alpha = 0.22f)
                                 },
                                 contentColor = when {
                                     isEquipped -> Color.White
                                     isOwned -> Color.White
-                                    else -> Color(0xFF422006)
+                                    canAfford -> Color(0xFF422006)
+                                    else -> Color.White.copy(alpha = 0.85f)
                                 },
                                 disabledContainerColor = Color.White.copy(alpha = 0.22f),
                                 disabledContentColor = Color.White.copy(alpha = 0.85f)
